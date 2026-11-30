@@ -75,7 +75,10 @@ public class InterpolationHighlightTest {
         for (int i = 0; i < typed.length(); i++) {
             int at = offset + i;
             String c = String.valueOf(typed.charAt(i));
-            CommandProcessor.getInstance().executeCommand(() -> WriteAction.run(() -> document.insertString(at, c)), "type", null);
+            // a document is changed on the UI thread only
+            project.getApplication().invokeAndWait(
+                () -> CommandProcessor.getInstance().executeCommand(() -> WriteAction.run(() -> document.insertString(at, c)), "type", null)
+            );
 
             assertSame(incremental, document, "after typing " + typed.substring(0, i + 1));
         }
@@ -83,7 +86,9 @@ public class InterpolationHighlightTest {
         // and backspace it char by char
         for (int i = typed.length() - 1; i >= 0; i--) {
             int at = offset + i;
-            CommandProcessor.getInstance().executeCommand(() -> WriteAction.run(() -> document.deleteString(at, at + 1)), "delete", null);
+            project.getApplication().invokeAndWait(
+                () -> CommandProcessor.getInstance().executeCommand(() -> WriteAction.run(() -> document.deleteString(at, at + 1)), "delete", null)
+            );
 
             assertSame(incremental, document, "after deleting to " + typed.substring(0, i));
         }
