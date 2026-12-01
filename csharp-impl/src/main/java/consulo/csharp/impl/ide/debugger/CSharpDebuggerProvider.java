@@ -41,7 +41,6 @@ import consulo.execution.debug.XDebugSession;
 import consulo.execution.debug.XSourcePosition;
 import consulo.execution.debug.evaluation.XDebuggerEvaluator;
 import consulo.execution.debug.frame.XNamedValue;
-import consulo.language.Language;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.PsiManager;
@@ -271,8 +270,8 @@ public class CSharpDebuggerProvider extends DotNetDebuggerProvider
 	}
 
 	@Override
-	public Language getEditorLanguage()
+	public String getEditorLanguageId()
 	{
-		return CSharpLanguage.INSTANCE;
+		return CSharpLanguage.ID;
 	}
 }

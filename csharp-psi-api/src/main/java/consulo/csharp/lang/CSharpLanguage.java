@@ -25,11 +25,13 @@ import consulo.language.version.LanguageVersion;
  */
 public class CSharpLanguage extends Language
 {
+	public static final String ID = "C#";
+
 	public static final CSharpLanguage INSTANCE = new CSharpLanguage();
 
 	public CSharpLanguage()
 	{
-		super("C#");
+		super(ID);
 	}
 
 	@Override
