@@ -188,10 +188,6 @@ public class CS1612 extends CompilerCheck<CSharpAssignmentExpressionImpl> {
                                      {
                                        editor.getCaretModel().moveToOffset(variables[0].getTextOffset());
 
-                                       // reset all under caret highlight due it will provide some bug after caret change
-                                       consulo.ide.impl.idea.codeInsight.daemon.impl.IdentifierHighlighterPass.clearMyHighlights(editor.getDocument(),
-                                                                                                                                 project);
-
                                        AnAction action = new RenameElementAction();
                                        AnActionEvent event = AnActionEvent.createFromAnAction(action,
                                                                                               null,
