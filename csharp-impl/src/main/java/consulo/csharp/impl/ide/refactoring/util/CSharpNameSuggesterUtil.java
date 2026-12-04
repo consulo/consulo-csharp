@@ -42,10 +42,9 @@ import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiNamedElement;
 import consulo.util.collection.ContainerUtil;
 import consulo.util.lang.StringUtil;
-
 import org.jspecify.annotations.Nullable;
+
 import java.util.*;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -53,352 +52,297 @@ import java.util.regex.Pattern;
  * <p>
  * from google-dart
  */
-public class CSharpNameSuggesterUtil
-{
-	private CSharpNameSuggesterUtil()
-	{
-	}
+public class CSharpNameSuggesterUtil {
+    private static final Pattern NON_LETTER_PATTERN = Pattern.compile("[^a-zA-Z_]+");
 
-	private static String deleteNonLetterFromString(final String string)
-	{
-		Pattern pattern = Pattern.compile("[^a-zA-Z_]+");
-		Matcher matcher = pattern.matcher(string);
-		return matcher.replaceAll("_");
-	}
+    private CSharpNameSuggesterUtil() {
+    }
 
-	@RequiredReadAction
-	public static Collection<String> getSuggestedVariableNames(final DotNetVariable variable)
-	{
-		PsiElement parent = variable.getParent();
+    private static String deleteNonLetterFromString(String string) {
+        return NON_LETTER_PATTERN.matcher(string).replaceAll("_");
+    }
 
-		Collection<String> suggestedNames = null;
-		if(parent instanceof CSharpForeachStatementImpl)
-		{
-			DotNetExpression iterableExpression = ((CSharpForeachStatementImpl) parent).getIterableExpression();
-			if(iterableExpression != null)
-			{
-				suggestedNames = getSuggestedNames(iterableExpression, List.of(), true, variable);
-			}
-		}
+    @RequiredReadAction
+    public static Collection<String> getSuggestedVariableNames(DotNetVariable variable) {
+        Collection<String> suggestedNames = null;
+        if (variable.getParent() instanceof CSharpForeachStatementImpl foreachStmt) {
+            DotNetExpression iterableExpression = foreachStmt.getIterableExpression();
+            if (iterableExpression != null) {
+                suggestedNames = getSuggestedNames(iterableExpression, List.of(), true, variable);
+            }
+        }
 
-		if(suggestedNames == null)
-		{
-			if(variable.toTypeRef(false) == DotNetTypeRef.AUTO_TYPE)
-			{
-				suggestedNames = ContainerUtil.newArrayList("v");
-			}
-			else
-			{
-				suggestedNames = getSuggestedNames(variable.toTypeRef(true), variable);
-			}
-		}
+        if (suggestedNames == null) {
+            suggestedNames = new ArrayList<>();
+            if (variable.toTypeRef(false) == DotNetTypeRef.AUTO_TYPE) {
+                suggestedNames.add("v");
+            }
+            else {
+                suggestedNames.addAll(getSuggestedNames(variable.toTypeRef(true), variable));
+            }
+        }
 
-		DotNetExpression initializer = variable.getInitializer();
-		if(initializer != null)
-		{
-			suggestedNames.addAll(getSuggestedNames(initializer, suggestedNames, false, variable));
-		}
+        DotNetExpression initializer = variable.getInitializer();
+        if (initializer != null) {
+            suggestedNames.addAll(getSuggestedNames(initializer, suggestedNames, false, variable));
+        }
 
-		if(variable instanceof CSharpPropertyDeclaration)
-		{
-			suggestedNames = ContainerUtil.map(suggestedNames, StringUtil::capitalize);
-		}
+        if (variable instanceof CSharpPropertyDeclaration) {
+            suggestedNames = ContainerUtil.map(suggestedNames, StringUtil::capitalize);
+        }
 
-		CSharpCodeGenerationSettings settings = CSharpCodeGenerationSettings.getInstance(variable.getProject());
+        CSharpCodeGenerationSettings settings = CSharpCodeGenerationSettings.getInstance(variable.getProject());
 
-		boolean isStatic = variable.hasModifier(DotNetModifier.STATIC);
-		final String prefix;
-		final String suffix;
-		if(variable instanceof CSharpPropertyDeclaration)
-		{
-			prefix = isStatic ? settings.STATIC_PROPERTY_PREFIX : settings.PROPERTY_PREFIX;
-			suffix = isStatic ? settings.STATIC_PROPERTY_SUFFIX : settings.PROPERTY_PREFIX;
-		}
-		else if(variable instanceof CSharpFieldDeclaration)
-		{
-			prefix = isStatic ? settings.STATIC_FIELD_PREFIX : settings.FIELD_PREFIX;
-			suffix = isStatic ? settings.STATIC_FIELD_SUFFIX : settings.FIELD_SUFFIX;
-		}
-		else
-		{
-			prefix = null;
-			suffix = null;
-		}
+        boolean isStatic = variable.hasModifier(DotNetModifier.STATIC);
+        String prefix;
+        String suffix;
+        if (variable instanceof CSharpPropertyDeclaration) {
+            prefix = isStatic ? settings.STATIC_PROPERTY_PREFIX : settings.PROPERTY_PREFIX;
+            suffix = isStatic ? settings.STATIC_PROPERTY_SUFFIX : settings.PROPERTY_SUFFIX;
+        }
+        else if (variable instanceof CSharpFieldDeclaration) {
+            prefix = isStatic ? settings.STATIC_FIELD_PREFIX : settings.FIELD_PREFIX;
+            suffix = isStatic ? settings.STATIC_FIELD_SUFFIX : settings.FIELD_SUFFIX;
+        }
+        else {
+            prefix = null;
+            suffix = null;
+        }
 
-		return ContainerUtil.map(suggestedNames, name ->
-		{
-			if(prefix == null && suffix == null)
-			{
-				return name;
-			}
-			if(StringUtil.isEmpty(prefix))
-			{
-				return name + StringUtil.notNullize(suffix);
-			}
-			return StringUtil.notNullize(prefix) + StringUtil.capitalize(name) + StringUtil.notNullize(suffix);
-		});
-	}
+        return ContainerUtil.map(
+            suggestedNames,
+            name -> {
+                if (prefix == null && suffix == null) {
+                    return name;
+                }
+                if (StringUtil.isEmpty(prefix)) {
+                    return name + StringUtil.notNullize(suffix);
+                }
+                return StringUtil.notNullize(prefix) + StringUtil.capitalize(name) + StringUtil.notNullize(suffix);
+            }
+        );
+    }
 
-	@RequiredReadAction
-	public static Set<String> getSuggestedNames(DotNetTypeRef typeRef, PsiElement scope)
-	{
-		return getSuggestedNames(typeRef, scope, Collections.emptySet());
-	}
+    @RequiredReadAction
+    public static Set<String> getSuggestedNames(DotNetTypeRef typeRef, PsiElement scope) {
+        return getSuggestedNames(typeRef, scope, Collections.emptySet());
+    }
 
-	@RequiredReadAction
-	public static Set<String> getSuggestedNames(DotNetTypeRef typeRef, PsiElement scope, Set<String> alreadyUsedNames)
-	{
-		Collection<String> candidates = new LinkedHashSet<>();
+    @RequiredReadAction
+    public static Set<String> getSuggestedNames(DotNetTypeRef typeRef, PsiElement scope, Set<String> alreadyUsedNames) {
+        Collection<String> candidates = new LinkedHashSet<>();
 
-		boolean enumerable = false;
-		// string is enumerable of chars, and it will provide name 'chars' skip it
-		if(!DotNetTypeRefUtil.isVmQNameEqual(typeRef, DotNetTypes.System.String))
-		{
-			DotNetTypeResolveResult resolveResult = CSharpTypeUtil.findTypeRefFromExtends(typeRef, new CSharpTypeRefByQName(scope, DotNetTypes.System.Collections.Generic.IEnumerable$1));
-			if(resolveResult != null)
-			{
-				PsiElement element = resolveResult.getElement();
-				if(element instanceof DotNetGenericParameterListOwner)
-				{
-					DotNetGenericParameter genericParameter = ((DotNetGenericParameterListOwner) element).getGenericParameters()[0];
-					DotNetTypeRef insideTypeRef = resolveResult.getGenericExtractor().extract(genericParameter);
-					if(insideTypeRef != null)
-					{
-						candidates.addAll(generateNames(StringUtil.pluralize(CSharpTypeRefPresentationUtil.buildShortText(insideTypeRef))));
-						enumerable = true;
-					}
-				}
-			}
-		}
+        boolean enumerable = false;
+        // string is enumerable of chars, and it will provide name 'chars' skip it
+        if (!DotNetTypeRefUtil.isVmQNameEqual(typeRef, DotNetTypes.System.String)) {
+            DotNetTypeResolveResult resolveResult = CSharpTypeUtil.findTypeRefFromExtends(
+                typeRef,
+                new CSharpTypeRefByQName(scope, DotNetTypes.System.Collections.Generic.IEnumerable$1)
+            );
+            if (resolveResult != null && resolveResult.getElement() instanceof DotNetGenericParameterListOwner paramListOwner) {
+                DotNetGenericParameter genericParameter = paramListOwner.getGenericParameters()[0];
+                DotNetTypeRef insideTypeRef = resolveResult.getGenericExtractor().extract(genericParameter);
+                if (insideTypeRef != null) {
+                    candidates.addAll(generateNames(StringUtil.pluralize(CSharpTypeRefPresentationUtil.buildShortText(insideTypeRef))));
+                    enumerable = true;
+                }
+            }
+        }
 
-		if(!enumerable)
-		{
-			candidates.addAll(generateNames(CSharpTypeRefPresentationUtil.buildShortText(typeRef)));
-		}
+        if (!enumerable) {
+            candidates.addAll(generateNames(CSharpTypeRefPresentationUtil.buildShortText(typeRef)));
+        }
 
-		final Set<String> usedNames = CSharpRefactoringUtil.collectUsedNames(scope, scope);
+        Set<String> usedNames = CSharpRefactoringUtil.collectUsedNames(scope, scope);
 
-		usedNames.addAll(alreadyUsedNames);
+        usedNames.addAll(alreadyUsedNames);
 
-		filterKeywords(candidates);
+        filterKeywords(candidates);
 
-		final List<String> result = new ArrayList<>();
+        List<String> result = new ArrayList<>();
 
-		for(String candidate : candidates)
-		{
-			int index = 0;
-			String suffix = "";
-			while(usedNames.contains(candidate + suffix))
-			{
-				suffix = Integer.toString(++index);
-			}
-			result.add(candidate + suffix);
-		}
+        for (String candidate : candidates) {
+            int index = 0;
+            String suffix = "";
+            while (usedNames.contains(candidate + suffix)) {
+                suffix = Integer.toString(++index);
+            }
+            result.add(candidate + suffix);
+        }
 
-		if(result.isEmpty())
-		{
-			result.add("o"); // never empty
-		}
+        if (result.isEmpty()) {
+            result.add("o"); // never empty
+        }
 
-		return new TreeSet<>(result);
-	}
+        return new TreeSet<>(result);
+    }
 
-	@RequiredReadAction
-	public static Collection<String> getSuggestedNames(final DotNetExpression expression)
-	{
-		return getSuggestedNames(expression, null, false, null);
-	}
+    @RequiredReadAction
+    public static Collection<String> getSuggestedNames(DotNetExpression expression) {
+        return getSuggestedNames(expression, null, false, null);
+    }
 
-	@RequiredReadAction
-	private static String getExpressionInnerText(DotNetExpression expression, Set<String> candidates)
-	{
-		String text = null;
-		if(expression instanceof CSharpReferenceExpression)
-		{
-			PsiElement resolvedElement = ((CSharpReferenceExpression) expression).resolve();
-			String name = null;
-			if(resolvedElement instanceof PsiNamedElement)
-			{
-				name = ((PsiNamedElement) resolvedElement).getName();
-			}
+    @RequiredReadAction
+    private static String getExpressionInnerText(DotNetExpression expression, Set<String> candidates) {
+        String text = null;
+        if (expression instanceof CSharpReferenceExpression refExpr) {
+            String name = null;
+            if (refExpr.resolve() instanceof PsiNamedElement namedElem) {
+                name = namedElem.getName();
+            }
 
-			if(name != null && !name.equals(StringUtil.decapitalize(name)))
-			{
-				candidates.add(StringUtil.decapitalize(name));
-			}
-		}
-		else if(expression instanceof CSharpMethodCallExpressionImpl)
-		{
-			final PsiElement callee = ((CSharpMethodCallExpressionImpl) expression).getCallExpression();
-			text = callee.getText();
-		}
-		else if(expression instanceof CSharpIndexAccessExpressionImpl)
-		{
-			text = StringUtil.unpluralize(((CSharpIndexAccessExpressionImpl) expression).getQualifier().getText());
-		}
+            if (name != null && !name.equals(StringUtil.decapitalize(name))) {
+                candidates.add(StringUtil.decapitalize(name));
+            }
+        }
+        else if (expression instanceof CSharpMethodCallExpressionImpl methodCallExpr) {
+            PsiElement callee = methodCallExpr.getCallExpression();
+            text = callee.getText();
+        }
+        else if (expression instanceof CSharpIndexAccessExpressionImpl indexAccessExpr) {
+            text = StringUtil.unpluralize(indexAccessExpr.getQualifier().getText());
+        }
 
-		if(text == null)
-		{
-			text = expression.getText();
-		}
-		
-		return text;
-	}
+        if (text == null) {
+            text = expression.getText();
+        }
 
-	@RequiredReadAction
-	private static Set<String> getSuggestedNames(DotNetExpression expression, @Nullable Collection<String> additionalUsedNames, boolean unpluralize, @Nullable PsiElement toSkip)
-	{
-		Set<String> candidates = new LinkedHashSet<>();
+        return text;
+    }
 
-		String text = getExpressionInnerText(expression, candidates);
+    @RequiredReadAction
+    private static Set<String> getSuggestedNames(
+        DotNetExpression expression,
+        @Nullable Collection<String> additionalUsedNames,
+        boolean unpluralize,
+        @Nullable PsiElement toSkip
+    ) {
+        Set<String> candidates = new LinkedHashSet<>();
 
-		if(unpluralize)
-		{
-			String oldText = text;
+        String text = getExpressionInnerText(expression, candidates);
 
-			text = StringUtil.unpluralize(oldText);
+        if (unpluralize) {
+            String oldText = text;
 
-			if(text == null)
-			{
-				text = oldText;
-			}
-		}
+            text = StringUtil.unpluralize(oldText);
 
-		candidates.addAll(generateNames(text));
+            if (text == null) {
+                text = oldText;
+            }
+        }
 
-		final Set<String> usedNames = CSharpRefactoringUtil.collectUsedNames(expression, toSkip);
-		if(additionalUsedNames != null && !additionalUsedNames.isEmpty())
-		{
-			usedNames.addAll(additionalUsedNames);
-		}
+        candidates.addAll(generateNames(text));
 
-		filterKeywords(candidates);
+        Set<String> usedNames = CSharpRefactoringUtil.collectUsedNames(expression, toSkip);
+        if (additionalUsedNames != null && !additionalUsedNames.isEmpty()) {
+            usedNames.addAll(additionalUsedNames);
+        }
 
-		final List<String> result = new ArrayList<>();
+        filterKeywords(candidates);
 
-		for(String candidate : candidates)
-		{
-			int index = 0;
-			String suffix = "";
-			while(usedNames.contains(candidate + suffix))
-			{
-				suffix = Integer.toString(++index);
-			}
-			result.add(candidate + suffix);
-		}
+        List<String> result = new ArrayList<>();
 
-		if(result.isEmpty())
-		{
-			result.add("o"); // never empty
-		}
+        for (String candidate : candidates) {
+            int index = 0;
+            String suffix = "";
+            while (usedNames.contains(candidate + suffix)) {
+                suffix = Integer.toString(++index);
+            }
+            result.add(candidate + suffix);
+        }
 
-		return new HashSet<>(result);
-	}
+        if (result.isEmpty()) {
+            result.add("o"); // never empty
+        }
 
-	private static void filterKeywords(Collection<String> candidates)
-	{
-		Set<String> keywords = new HashSet<>();
-		for(String candidate : candidates)
-		{
-			if(isKeyword(candidate))
-			{
-				keywords.add(candidate);
-			}
-		}
+        return new HashSet<>(result);
+    }
 
-		for(String keyword : keywords)
-		{
-			candidates.remove(keyword);
+    private static void filterKeywords(Collection<String> candidates) {
+        Set<String> keywords = new HashSet<>();
+        for (String candidate : candidates) {
+            if (isKeyword(candidate)) {
+                keywords.add(candidate);
+            }
+        }
 
-			if(keyword.equals("string"))
-			{
-				candidates.add("str");
-			}
-			else
-			{
-				candidates.add(String.valueOf(keyword.charAt(0)));
-			}
-		}
-	}
+        for (String keyword : keywords) {
+            candidates.remove(keyword);
 
-	public static boolean isKeyword(String text)
-	{
-		return wantOnlyThisTokens(CSharpTokenSets.KEYWORDS, text);
-	}
+            if (keyword.equals("string")) {
+                candidates.add("str");
+            }
+            else {
+                candidates.add(String.valueOf(keyword.charAt(0)));
+            }
+        }
+    }
 
-	public static boolean isIdentifier(String text)
-	{
-		return wantOnlyThisTokens(TokenSet.create(CSharpTokens.IDENTIFIER), text);
-	}
+    public static boolean isKeyword(String text) {
+        return wantOnlyThisTokens(CSharpTokenSets.KEYWORDS, text);
+    }
 
-	private static boolean wantOnlyThisTokens(TokenSet tokenSet, CharSequence text)
-	{
-		try
-		{
-			CSharpLexer lexer = new CSharpLexer();
-			lexer.start(text);
-			if(lexer.getTokenEnd() != text.length())
-			{
-				return false;
-			}
-			IElementType tokenType = lexer.getTokenType();
-			return tokenSet.contains(tokenType);
-		}
-		catch(Exception ignored)
-		{
-			return false;
-		}
-	}
+    public static boolean isIdentifier(String text) {
+        return wantOnlyThisTokens(TokenSet.create(CSharpTokens.IDENTIFIER), text);
+    }
 
-	public static Collection<String> generateNames(String name)
-	{
-		if(name.length() > 2 && name.charAt(0) == 'I' && Character.isUpperCase(name.charAt(1)))
-		{
-			name = name.substring(1, name.length());
-		}
+    private static boolean wantOnlyThisTokens(TokenSet tokenSet, CharSequence text) {
+        try {
+            CSharpLexer lexer = new CSharpLexer();
+            lexer.start(text);
+            if (lexer.getTokenEnd() != text.length()) {
+                return false;
+            }
+            IElementType tokenType = lexer.getTokenType();
+            return tokenSet.contains(tokenType);
+        }
+        catch (Exception ignored) {
+            return false;
+        }
+    }
 
-		name = StringUtil.decapitalize(deleteNonLetterFromString(StringUtil.unquoteString(name.replace('.', '_'))));
-		if(name.startsWith("get"))
-		{
-			name = name.substring(3);
-		}
-		else if(name.startsWith("is"))
-		{
-			name = name.substring(2);
-		}
-		while(name.startsWith("_"))
-		{
-			name = name.substring(1);
-		}
-		while(name.endsWith("_"))
-		{
-			name = name.substring(0, name.length() - 1);
-		}
+    public static Collection<String> generateNames(String name) {
+        if (name.length() > 2 && name.charAt(0) == 'I' && Character.isUpperCase(name.charAt(1))) {
+            name = name.substring(1);
+        }
 
-		final int length = name.length();
-		final Collection<String> possibleNames = new LinkedHashSet<>();
-		for(int i = 0; i < length; i++)
-		{
-			if(Character.isLetter(name.charAt(i)) && (i == 0 || name.charAt(i - 1) == '_' || (Character.isLowerCase(name.charAt(i - 1)) && Character.isUpperCase(name.charAt(i)))))
-			{
-				final String candidate = StringUtil.decapitalize(name.substring(i));
-				if(candidate.length() < 25)
-				{
-					possibleNames.add(candidate);
-				}
-			}
-		}
-		// prefer shorter names
-		ArrayList<String> reversed = new ArrayList<>(possibleNames);
-		Collections.reverse(reversed);
-		return ContainerUtil.map(reversed, name1 ->
-		{
-			if(name1.indexOf('_') == -1)
-			{
-				return name1;
-			}
-			name1 = StringUtil.capitalizeWords(name1, "_", true, true);
-			return StringUtil.decapitalize(name1.replaceAll("_", ""));
-		});
-	}
+        name = StringUtil.decapitalize(deleteNonLetterFromString(StringUtil.unquoteString(name.replace('.', '_'))));
+        if (name.startsWith("get")) {
+            name = name.substring(3);
+        }
+        else if (name.startsWith("is")) {
+            name = name.substring(2);
+        }
+        while (name.startsWith("_")) {
+            name = name.substring(1);
+        }
+        while (name.endsWith("_")) {
+            name = name.substring(0, name.length() - 1);
+        }
+
+        int length = name.length();
+        Collection<String> possibleNames = new LinkedHashSet<>();
+        for (int i = 0; i < length; i++) {
+            if (Character.isLetter(name.charAt(i))
+                && (i == 0 || name.charAt(i - 1) == '_' || (Character.isLowerCase(name.charAt(i - 1)) && Character.isUpperCase(name.charAt(i))))) {
+                String candidate = StringUtil.decapitalize(name.substring(i));
+                if (candidate.length() < 25) {
+                    possibleNames.add(candidate);
+                }
+            }
+        }
+        // prefer shorter names
+        List<String> reversed = new ArrayList<>(possibleNames);
+        Collections.reverse(reversed);
+        return ContainerUtil.map(
+            reversed,
+            elemName -> {
+                if (elemName.indexOf('_') == -1) {
+                    return elemName;
+                }
+                elemName = StringUtil.capitalizeWords(elemName, "_", true, true);
+                return StringUtil.decapitalize(elemName.replaceAll("_", ""));
+            }
+        );
+    }
 }
