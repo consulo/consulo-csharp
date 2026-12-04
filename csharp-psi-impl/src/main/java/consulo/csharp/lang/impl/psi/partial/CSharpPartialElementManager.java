@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.partial;
 
 import consulo.annotation.component.ComponentScope;
@@ -28,6 +27,7 @@ import consulo.module.content.layer.event.ModuleRootEvent;
 import consulo.module.content.layer.event.ModuleRootListener;
 import consulo.project.Project;
 import consulo.util.collection.ContainerUtil;
+import consulo.util.collection.Maps;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
@@ -36,55 +36,62 @@ import java.util.Map;
 
 /**
  * @author VISTALL
- * @since 02.05.2015
+ * @since 2015-05-02
  */
 @Singleton
 @ServiceAPI(ComponentScope.PROJECT)
 @ServiceImpl
-public class CSharpPartialElementManager implements Disposable
-{
-	public static CSharpPartialElementManager getInstance(Project project)
-	{
-		return project.getInstance(CSharpPartialElementManager.class);
-	}
+public class CSharpPartialElementManager implements Disposable {
+    public static CSharpPartialElementManager getInstance(Project project) {
+        return project.getInstance(CSharpPartialElementManager.class);
+    }
 
-	private final Map<GlobalSearchScope, Map<String, CSharpTypeDeclaration>> myCache = ContainerUtil.createConcurrentWeakMap();
-	private final Project myProject;
+    private final Map<GlobalSearchScope, Map<String, CSharpTypeDeclaration>> myCache = Maps.newConcurrentWeakHashMap();
+    private final Project myProject;
 
-	@Inject
-	public CSharpPartialElementManager(Project project)
-	{
-		myProject = project;
-		project.getMessageBus().connect().subscribe(AnyPsiChangeListener.class, new AnyPsiChangeListener()
-		{
-			@Override
-			public void beforePsiChanged(boolean isPhysical)
-			{
-				myCache.clear();
-			}
-		});
+    @Inject
+    public CSharpPartialElementManager(Project project) {
+        myProject = project;
+        project.getMessageBus().connect().subscribe(
+            AnyPsiChangeListener.class,
+            new AnyPsiChangeListener() {
+                @Override
+                public void beforePsiChanged(boolean isPhysical) {
+                    myCache.clear();
+                }
+            }
+        );
 
-		project.getMessageBus().connect().subscribe(ModuleRootListener.class, new ModuleRootAdapter()
-		{
-			@Override
-			public void rootsChanged(ModuleRootEvent event)
-			{
-				myCache.clear();
-			}
-		});
-	}
+        project.getMessageBus().connect().subscribe(
+            ModuleRootListener.class,
+            new ModuleRootAdapter() {
+                @Override
+                public void rootsChanged(ModuleRootEvent event) {
+                    myCache.clear();
+                }
+            }
+        );
+    }
 
-	public CSharpTypeDeclaration getOrCreateCompositeType(final GlobalSearchScope scope, final String vmQName, final Collection<CSharpTypeDeclaration> typeDeclarations)
-	{
-		Map<String, CSharpTypeDeclaration> scopeMap = myCache.computeIfAbsent(scope, (c) -> ContainerUtil.createConcurrentWeakValueMap());
+    public CSharpTypeDeclaration getOrCreateCompositeType(
+        GlobalSearchScope scope,
+        String vmQName,
+        Collection<CSharpTypeDeclaration> typeDeclarations
+    ) {
+        Map<String, CSharpTypeDeclaration> scopeMap = myCache.computeIfAbsent(scope, _ -> Maps.newConcurrentWeakValueHashMap());
 
-		return scopeMap.computeIfAbsent(vmQName, (c) -> new CSharpCompositeTypeDeclaration(myProject, scope, ContainerUtil.toArray(typeDeclarations,
-				CSharpTypeDeclaration.ARRAY_FACTORY)));
-	}
+        return scopeMap.computeIfAbsent(
+            vmQName,
+            _ -> new CSharpCompositeTypeDeclaration(
+                myProject,
+                scope,
+                ContainerUtil.toArray(typeDeclarations, CSharpTypeDeclaration.ARRAY_FACTORY)
+            )
+        );
+    }
 
-	@Override
-	public void dispose()
-	{
-		myCache.clear();
-	}
+    @Override
+    public void dispose() {
+        myCache.clear();
+    }
 }

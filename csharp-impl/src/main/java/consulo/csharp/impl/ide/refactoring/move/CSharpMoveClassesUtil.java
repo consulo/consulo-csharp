@@ -41,9 +41,7 @@ import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
 import consulo.ui.ex.awt.DialogWrapper;
 import consulo.undoRedo.CommandProcessor;
-import consulo.util.collection.ContainerUtil;
 import consulo.util.lang.Couple;
-
 
 import java.util.*;
 import java.util.function.Function;
@@ -98,75 +96,74 @@ public class CSharpMoveClassesUtil {
         PsiDirectory initialTargetDirectory = MoveFilesOrDirectoriesUtil.getInitialTargetDirectory(targetDirectory, elements);
 
         @RequiredUIAccess
-        MoveFilesOrDirectoriesDialog.Callback doRun = moveDialog -> {
-            CommandProcessor.getInstance().newCommand()
-                .project(project)
-                .name(MoveHandler.REFACTORING_NAME)
-                .run(() -> {
-                    PsiDirectory targetDirectory1 = moveDialog != null ? moveDialog.getTargetDirectory() : initialTargetDirectory;
-                    if (targetDirectory1 == null) {
-                        LOG.error("ItemPresentationImpl is null! The target directory, it is null!");
+        MoveFilesOrDirectoriesDialog.Callback doRun = moveDialog -> CommandProcessor.getInstance().newCommand()
+            .project(project)
+            .name(MoveHandler.REFACTORING_NAME)
+            .run(() -> {
+                PsiDirectory targetDirectory1 = moveDialog != null ? moveDialog.getTargetDirectory() : initialTargetDirectory;
+                if (targetDirectory1 == null) {
+                    LOG.error("ItemPresentationImpl is null! The target directory, it is null!");
+                    return;
+                }
+
+                Collection<PsiElement> toCheck = new ArrayList<>();
+                toCheck.add(targetDirectory1);
+                for (PsiElement e : newElements) {
+                    toCheck.add(e instanceof PsiFileSystemItem && e.getParent() != null ? e.getParent() : e);
+                }
+                if (!CommonRefactoringUtil.checkReadOnlyStatus(project, toCheck, false)) {
+                    return;
+                }
+
+                targetElement[0] = targetDirectory1;
+
+                try {
+                    int[] choice = elements.length > 1 || elements[0] instanceof PsiDirectory ? new int[]{-1} : null;
+                    List<PsiElement> els = new ArrayList<>();
+                    for (PsiElement psiElement : newElements) {
+                        if (psiElement instanceof PsiFile file) {
+                            if (CommonRefactoringUtil.checkFileExist(
+                                targetDirectory1,
+                                choice,
+                                file,
+                                file.getName(),
+                                RefactoringLocalize.commandNameMove()
+                            )) {
+                                continue;
+                            }
+                        }
+                        MoveFilesOrDirectoriesUtil.checkMove(psiElement, targetDirectory1);
+                        els.add(psiElement);
+                    }
+                    Runnable callback = () -> {
+                        if (moveDialog != null) {
+                            moveDialog.close(DialogWrapper.CANCEL_EXIT_CODE);
+                        }
+                    };
+                    if (els.isEmpty()) {
+                        callback.run();
                         return;
                     }
-
-                    Collection<PsiElement> toCheck = ContainerUtil.newArrayList((PsiElement) targetDirectory1);
-                    for (PsiElement e : newElements) {
-                        toCheck.add(e instanceof PsiFileSystemItem && e.getParent() != null ? e.getParent() : e);
-                    }
-                    if (!CommonRefactoringUtil.checkReadOnlyStatus(project, toCheck, false)) {
-                        return;
-                    }
-
-                    targetElement[0] = targetDirectory1;
-
-                    try {
-                        int[] choice = elements.length > 1 || elements[0] instanceof PsiDirectory ? new int[]{-1} : null;
-                        List<PsiElement> els = new ArrayList<>();
-                        for (PsiElement psiElement : newElements) {
-                            if (psiElement instanceof PsiFile file) {
-                                if (CommonRefactoringUtil.checkFileExist(
-                                    targetDirectory1,
-                                    choice,
-                                    file,
-                                    file.getName(),
-                                    RefactoringLocalize.commandNameMove()
-                                )) {
-                                    continue;
-                                }
-                            }
-                            MoveFilesOrDirectoriesUtil.checkMove(psiElement, targetDirectory1);
-                            els.add(psiElement);
-                        }
-                        Runnable callback = () -> {
-                            if (moveDialog != null) {
-                                moveDialog.close(DialogWrapper.CANCEL_EXIT_CODE);
-                            }
-                        };
-                        if (els.isEmpty()) {
-                            callback.run();
-                            return;
-                        }
-                        new CSharpClassesMoveProcessor(
-                            project,
-                            els.toArray(new PsiElement[els.size()]),
-                            targetDirectory1,
-                            RefactoringSettings.getInstance().MOVE_SEARCH_FOR_REFERENCES_FOR_FILE,
-                            false,
-                            false,
-                            moveCallback,
-                            callback
-                        ).run();
-                    }
-                    catch (IncorrectOperationException e) {
-                        CommonRefactoringUtil.showErrorMessage(
-                            RefactoringLocalize.errorTitle(),
-                            LocalizeValue.ofNullable(e.getMessage()),
-                            "refactoring.moveFile",
-                            project
-                        );
-                    }
-                });
-        };
+                    new CSharpClassesMoveProcessor(
+                        project,
+                        els.toArray(PsiElement[]::new),
+                        targetDirectory1,
+                        RefactoringSettings.getInstance().MOVE_SEARCH_FOR_REFERENCES_FOR_FILE,
+                        false,
+                        false,
+                        moveCallback,
+                        callback
+                    ).run();
+                }
+                catch (IncorrectOperationException e) {
+                    CommonRefactoringUtil.showErrorMessage(
+                        RefactoringLocalize.errorTitle(),
+                        LocalizeValue.ofNullable(e.getMessage()),
+                        "refactoring.moveFile",
+                        project
+                    );
+                }
+            });
 
         MoveFilesOrDirectoriesDialog moveDialog = new MoveFilesOrDirectoriesDialog(project, doRun);
         moveDialog.setData(newElements, initialTargetDirectory, "refactoring.moveFile");
