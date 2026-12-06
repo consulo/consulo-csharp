@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.actions.generate;
 
 import consulo.annotation.access.RequiredReadAction;
@@ -40,154 +39,145 @@ import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
 import consulo.util.collection.ContainerUtil;
-import consulo.util.lang.function.PairConsumer;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /**
  * @author VISTALL
- * @since 16.12.14
+ * @since 2014-12-16
  */
-public abstract class GenerateImplementOrOverrideMemberHandler implements LanguageCodeInsightActionHandler
-{
-	@Override
-	public Language getLanguage()
-	{
-		return CSharpLanguage.INSTANCE;
-	}
+public abstract class GenerateImplementOrOverrideMemberHandler implements LanguageCodeInsightActionHandler {
+    @Override
+    public Language getLanguage() {
+        return CSharpLanguage.INSTANCE;
+    }
 
-	@RequiredUIAccess
-	@Override
-	public void invoke(Project project, Editor editor, PsiFile file)
-	{
-		final CSharpTypeDeclaration typeDeclaration = CSharpGenerateAction.findTypeDeclaration(editor, file);
-		if(typeDeclaration == null)
-		{
-			return;
-		}
+    @Override
+    @RequiredUIAccess
+    public void invoke(Project project, Editor editor, PsiFile file) {
+        CSharpTypeDeclaration typeDeclaration = CSharpGenerateAction.findTypeDeclaration(editor, file);
+        if (typeDeclaration == null) {
+            return;
+        }
 
-		Collection<? extends PsiElement> psiElements = getItems(typeDeclaration);
-		if(psiElements.isEmpty())
-		{
-			return;
-		}
+        Collection<? extends PsiElement> psiElements = getItems(typeDeclaration);
+        if (psiElements.isEmpty()) {
+            return;
+        }
 
-		boolean canGenerateBlock = !typeDeclaration.isInterface();
-		List<CSharpMemberChooseObject> memberChooseObjects = new ArrayList<>(psiElements.size());
-		PairConsumer<PsiElement, StringBuilder> returnAppender = new PairConsumer<PsiElement, StringBuilder>()
-		{
-			@Override
-			@RequiredUIAccess
-			public void consume(PsiElement element, StringBuilder builder)
-			{
-				GenerateImplementOrOverrideMemberHandler.this.appendReturnStatement(builder, element);
-			}
-		};
-		PairConsumer<PsiElement, StringBuilder> additionalModifiersAppender = (element, builder) -> appendAdditionalModifiers(builder, element);
+        boolean canGenerateBlock = !typeDeclaration.isInterface();
+        List<CSharpMemberChooseObject> memberChooseObjects = new ArrayList<>(psiElements.size());
+        @RequiredReadAction
+        BiConsumer<PsiElement, StringBuilder> returnAppender =
+            (element, builder) -> appendReturnStatement(builder, element);
+        @RequiredReadAction
+        BiConsumer<PsiElement, StringBuilder> additionalModifiersAppender =
+            (element, builder) -> appendAdditionalModifiers(builder, element);
 
-		for(final PsiElement psiElement : psiElements)
-		{
-			if(psiElement instanceof CSharpMethodDeclaration)
-			{
-				memberChooseObjects.add(new MethodChooseMember((CSharpMethodDeclaration) psiElement, additionalModifiersAppender, returnAppender, canGenerateBlock));
-			}
-			else if(psiElement instanceof CSharpPropertyDeclaration || psiElement instanceof CSharpIndexMethodDeclaration)
-			{
-				memberChooseObjects.add(new XAccessorOwnerChooseMember((CSharpXAccessorOwner) psiElement, additionalModifiersAppender, returnAppender, canGenerateBlock));
-			}
-		}
+        for (PsiElement psiElement : psiElements) {
+            if (psiElement instanceof CSharpMethodDeclaration) {
+                memberChooseObjects.add(new MethodChooseMember(
+                    (CSharpMethodDeclaration) psiElement,
+                    additionalModifiersAppender,
+                    returnAppender,
+                    canGenerateBlock
+                ));
+            }
+            else if (psiElement instanceof CSharpPropertyDeclaration || psiElement instanceof CSharpIndexMethodDeclaration) {
+                memberChooseObjects.add(new XAccessorOwnerChooseMember(
+                    (CSharpXAccessorOwner) psiElement,
+                    additionalModifiersAppender,
+                    returnAppender,
+                    canGenerateBlock
+                ));
+            }
+        }
 
-		final MemberChooserBuilder<CSharpMemberChooseObject<?>> builder = MemberChooserBuilder.create(ContainerUtil.toArray(memberChooseObjects, CSharpMemberChooseObject.ARRAY_FACTORY));
-		builder.withTitle(getTitle());
-		builder.withMultipleSelection();
+        MemberChooserBuilder<CSharpMemberChooseObject<?>> builder =
+            MemberChooserBuilder.create(ContainerUtil.toArray(memberChooseObjects, CSharpMemberChooseObject.ARRAY_FACTORY));
+        builder.withTitle(getTitle());
+        builder.withMultipleSelection();
 
-		builder.showAsync(project,  dataHolder ->
-		{
-			List<ClassMember> list = dataHolder.getUserData(ClassMember.KEY_OF_LIST);
+        builder.showAsync(
+            project,
+            dataHolder -> {
+                List<ClassMember> list = dataHolder.getUserData(ClassMember.KEY_OF_LIST);
 
-			for(ClassMember selectedElement : list)
-			{
-				generateMember(typeDeclaration, editor, file, (CSharpMemberChooseObject<?>) selectedElement);
-			}
-		});
-	}
+                for (ClassMember selectedElement : list) {
+                    generateMember(typeDeclaration, editor, file, (CSharpMemberChooseObject<?>) selectedElement);
+                }
+            }
+        );
+    }
 
-	public abstract LocalizeValue getTitle();
+    public abstract LocalizeValue getTitle();
 
-	@RequiredReadAction
-	public abstract void appendAdditionalModifiers(StringBuilder builder, PsiElement item);
+    @RequiredReadAction
+    public abstract void appendAdditionalModifiers(StringBuilder builder, PsiElement item);
 
-	@RequiredReadAction
-	public abstract void appendReturnStatement(StringBuilder builder, PsiElement item);
+    @RequiredReadAction
+    public abstract void appendReturnStatement(StringBuilder builder, PsiElement item);
 
-	@RequiredReadAction
-	public abstract Collection<? extends PsiElement> getItems(CSharpTypeDeclaration typeDeclaration);
+    @RequiredReadAction
+    public abstract Collection<? extends PsiElement> getItems(CSharpTypeDeclaration typeDeclaration);
 
-	@RequiredReadAction
-	private static void generateMember(final CSharpTypeDeclaration typeDeclaration,
-			final Editor editor,
-			final PsiFile file,
-			CSharpMemberChooseObject<?> chooseMember)
-	{
-		String text = chooseMember.getText();
+    @RequiredReadAction
+    private static void generateMember(
+        final CSharpTypeDeclaration typeDeclaration,
+        final Editor editor,
+        final PsiFile file,
+        CSharpMemberChooseObject<?> chooseMember
+    ) {
+        String text = chooseMember.getText();
 
-		final DotNetNamedElement namedElement = CSharpFileFactory.createMember(typeDeclaration.getProject(), text);
+        final DotNetNamedElement namedElement = CSharpFileFactory.createMember(typeDeclaration.getProject(), text);
 
-		final int offset = editor.getCaretModel().getOffset();
-		PsiElement elementAt = file.findElementAt(offset);
-		assert elementAt != null;
+        int offset = editor.getCaretModel().getOffset();
+        PsiElement elementAt = file.findElementAt(offset);
+        assert elementAt != null;
 
-		PsiElement brace = typeDeclaration.getLeftBrace();
-		if(brace != null && brace.getTextOffset() > offset)
-		{
-			elementAt = file.findElementAt(brace.getTextOffset() + 1);
-		}
+        PsiElement brace = typeDeclaration.getLeftBrace();
+        if (brace != null && brace.getTextOffset() > offset) {
+            elementAt = file.findElementAt(brace.getTextOffset() + 1);
+        }
 
-		ExpectedUsingInfo expectedUsingInfo = chooseMember.getExpectedUsingInfo();
+        ExpectedUsingInfo expectedUsingInfo = chooseMember.getExpectedUsingInfo();
 
-		final PsiElement temp = elementAt;
-		new WriteCommandAction.Simple<Object>(file.getProject(), file)
-		{
-			@Override
-			protected void run() throws Throwable
-			{
-				final PsiElement psiElement = typeDeclaration.addAfter(namedElement, temp);
+        final PsiElement temp = elementAt;
+        new WriteCommandAction.Simple<>(file.getProject(), file) {
+            @Override
+            protected void run() throws Throwable {
+                final PsiElement psiElement = typeDeclaration.addAfter(namedElement, temp);
 
-				typeDeclaration.addAfter(PsiParserFacade.SERVICE.getInstance(file.getProject()).createWhiteSpaceFromText("\n"), psiElement);
+                typeDeclaration.addAfter(PsiParserFacade.SERVICE.getInstance(file.getProject()).createWhiteSpaceFromText("\n"), psiElement);
 
-				if(expectedUsingInfo != null)
-				{
-					expectedUsingInfo.insertUsingBefore(typeDeclaration);
-				}
+                if (expectedUsingInfo != null) {
+                    expectedUsingInfo.insertUsingBefore(typeDeclaration);
+                }
 
-				PsiDocumentManager documentManager = PsiDocumentManager.getInstance(getProject());
+                PsiDocumentManager documentManager = PsiDocumentManager.getInstance(getProject());
 
-				documentManager.doPostponedOperationsAndUnblockDocument(editor.getDocument());
+                documentManager.doPostponedOperationsAndUnblockDocument(editor.getDocument());
 
-				documentManager.commitDocument(editor.getDocument());
+                documentManager.commitDocument(editor.getDocument());
 
-				CodeStyleManager.getInstance(getProject()).reformat(psiElement);
-			}
-		}.execute();
-	}
+                CodeStyleManager.getInstance(getProject()).reformat(psiElement);
+            }
+        }.execute();
+    }
 
-	@Override
-	public boolean startInWriteAction()
-	{
-		return false;
-	}
+    @Override
+    public boolean startInWriteAction() {
+        return false;
+    }
 
-	@Override
-	@RequiredReadAction
-	public boolean isValidFor(Editor editor, PsiFile file)
-	{
-		CSharpTypeDeclaration typeDeclaration = CSharpGenerateAction.findTypeDeclaration(editor, file);
-		if(typeDeclaration == null)
-		{
-			return false;
-		}
-		return !getItems(typeDeclaration).isEmpty();
-	}
+    @Override
+    @RequiredReadAction
+    public boolean isValidFor(Editor editor, PsiFile file) {
+        CSharpTypeDeclaration typeDeclaration = CSharpGenerateAction.findTypeDeclaration(editor, file);
+        return typeDeclaration != null && !getItems(typeDeclaration).isEmpty();
+    }
 }
