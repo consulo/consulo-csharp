@@ -13,28 +13,31 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.actions.generate.memberChoose;
 
 import consulo.dotnet.psi.DotNetElement;
 import consulo.language.psi.PsiElement;
-import consulo.util.lang.function.PairConsumer;
+
+import java.util.function.BiConsumer;
 
 /**
  * @author VISTALL
- * @since 02.04.2016
+ * @since 2016-04-02
  */
-public abstract class ImplementMemberChooseObject<T extends DotNetElement> extends CSharpMemberChooseObject<T>
-{
-	protected PairConsumer<PsiElement, StringBuilder> myAdditionalModifiersAppender;
-	protected final PairConsumer<PsiElement, StringBuilder> myReturnAppender;
-	protected final boolean myCanGenerateBlock;
+public abstract class ImplementMemberChooseObject<T extends DotNetElement> extends CSharpMemberChooseObject<T> {
+    protected final BiConsumer<PsiElement, StringBuilder> myAdditionalModifiersAppender;
+    protected final BiConsumer<PsiElement, StringBuilder> myReturnAppender;
+    protected final boolean myCanGenerateBlock;
 
-	public ImplementMemberChooseObject(T declaration, PairConsumer<PsiElement, StringBuilder> additionalModifiersAppender, PairConsumer<PsiElement, StringBuilder> returnAppender, boolean canGenerateBlock)
-	{
-		super(declaration);
-		myAdditionalModifiersAppender = additionalModifiersAppender;
-		myReturnAppender = returnAppender;
-		myCanGenerateBlock = canGenerateBlock;
-	}
+    public ImplementMemberChooseObject(
+        T declaration,
+        BiConsumer<PsiElement, StringBuilder> additionalModifiersAppender,
+        BiConsumer<PsiElement, StringBuilder> returnAppender,
+        boolean canGenerateBlock
+    ) {
+        super(declaration);
+        myAdditionalModifiersAppender = additionalModifiersAppender;
+        myReturnAppender = returnAppender;
+        myCanGenerateBlock = canGenerateBlock;
+    }
 }
