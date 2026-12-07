@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.msil.representation.builder;
 
 import consulo.annotation.access.RequiredReadAction;
@@ -22,12 +21,7 @@ import consulo.csharp.lang.impl.psi.source.resolve.type.CSharpArrayTypeRef;
 import consulo.csharp.lang.impl.psi.source.resolve.type.CSharpRefTypeRef;
 import consulo.csharp.lang.impl.psi.source.resolve.type.CSharpTupleTypeRef;
 import consulo.dotnet.DotNetTypes;
-import consulo.dotnet.psi.DotNetAttribute;
-import consulo.dotnet.psi.DotNetGenericParameter;
-import consulo.dotnet.psi.DotNetGenericParameterListOwner;
-import consulo.dotnet.psi.DotNetModifierList;
-import consulo.dotnet.psi.DotNetModifierListOwner;
-import consulo.dotnet.psi.DotNetTypeDeclaration;
+import consulo.dotnet.psi.*;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
 import consulo.dotnet.psi.resolve.DotNetPointerTypeRef;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
@@ -156,7 +150,8 @@ final class CSharpNullableStubUtil {
     @RequiredReadAction
     private static byte @Nullable [] readFlags(DotNetAttribute[] attributes, String attributeVmQName) {
         for (DotNetAttribute attribute : attributes) {
-            if (!(attribute instanceof MsilCustomAttribute customAttribute) || !attributeVmQName.equals(attribute.toTypeRef().getVmQName())) {
+            if (!(attribute instanceof MsilCustomAttribute customAttribute)
+                || !attributeVmQName.equals(attribute.toTypeRef().getVmQName())) {
                 continue;
             }
             List<MsiCustomAttributeValue> arguments = MsilCustomAttributeStubber.build(customAttribute).getConstructorArguments();
@@ -258,7 +253,11 @@ final class CSharpNullableStubUtil {
                 builder.append("?");
             }
             else {
-                CSharpTypeRefPresentationUtil.appendTypeRef(builder, typeRef, PRESENTATION_FLAGS | CSharpTypeRefPresentationUtil.NO_GENERIC_ARGUMENTS);
+                CSharpTypeRefPresentationUtil.appendTypeRef(
+                    builder,
+                    typeRef,
+                    PRESENTATION_FLAGS | CSharpTypeRefPresentationUtil.NO_GENERIC_ARGUMENTS
+                );
                 builder.append("<");
                 for (int i = 0; i < arguments.size(); i++) {
                     if (i != 0) {

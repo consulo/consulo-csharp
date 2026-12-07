@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi;
 
 import consulo.annotation.access.RequiredReadAction;
@@ -39,10 +38,10 @@ import java.util.Map;
 
 /**
  * @author VISTALL
- * @since 03.09.14
+ * @since 2014-09-03
  */
 public class CSharpTypeRefPresentationUtil {
-    public static Map<String, String> ourTypesAsKeywords = new HashMap<String, String>() {
+    public static Map<String, String> ourTypesAsKeywords = new HashMap<>() {
         {
             put(DotNetTypes.System.Object, "object");
             put(DotNetTypes.System.String, "string");
@@ -110,7 +109,7 @@ public class CSharpTypeRefPresentationUtil {
     }
 
     @RequiredReadAction
-    public static String buildTextWithKeywordAndNull(final DotNetTypeRef typeRef) {
+    public static String buildTextWithKeywordAndNull(DotNetTypeRef typeRef) {
         StringBuilder builder = new StringBuilder();
         appendTypeRef(builder, typeRef, QUALIFIED_NAME | TYPE_KEYWORD | NULL | NULLABLE);
         return builder.toString();
@@ -149,18 +148,22 @@ public class CSharpTypeRefPresentationUtil {
         DotNetGenericParameter[] genericParameters = outer.getGenericParameters();
         if (genericParameters.length > 0) {
             builder.append("<");
-            StubBlockUtil.join(builder, genericParameters, (t, v) -> {
-                DotNetTypeRef extractedTypeRef = extractor.extract(v);
-                appendTypeRef(t, extractedTypeRef == null ? new CSharpTypeRefFromGenericParameter(v) : extractedTypeRef, flags);
-                return null;
-            }, ", ");
+            StubBlockUtil.join(
+                builder,
+                genericParameters,
+                (t, v) -> {
+                    DotNetTypeRef extractedTypeRef = extractor.extract(v);
+                    appendTypeRef(t, extractedTypeRef == null ? new CSharpTypeRefFromGenericParameter(v) : extractedTypeRef, flags);
+                },
+                ", "
+            );
             builder.append(">");
         }
         builder.append(".");
     }
 
     @RequiredReadAction
-    public static void appendTypeRef(StringBuilder builder, DotNetTypeRef typeRef, final int flags) {
+    public static void appendTypeRef(StringBuilder builder, DotNetTypeRef typeRef, int flags) {
         if (typeRef == DotNetTypeRef.AUTO_TYPE) {
             builder.append("var");
             return;
@@ -173,28 +176,26 @@ public class CSharpTypeRefPresentationUtil {
         if (typeRef instanceof CSharpStaticTypeRef || typeRef instanceof CSharpDynamicTypeRef) {
             builder.append(typeRef.toString());
         }
-        else if (typeRef instanceof CSharpArrayTypeRef) {
-            appendTypeRef(builder, ((CSharpArrayTypeRef) typeRef).getInnerTypeRef(), flags);
+        else if (typeRef instanceof CSharpArrayTypeRef arrayTypeRef) {
+            appendTypeRef(builder, arrayTypeRef.getInnerTypeRef(), flags);
             builder.append("[");
-            for (int i = 0; i < ((CSharpArrayTypeRef) typeRef).getDimensions(); i++) {
+            for (int i = 0; i < arrayTypeRef.getDimensions(); i++) {
                 builder.append(",");
             }
             builder.append("]");
         }
-        else if (typeRef instanceof CSharpRefTypeRef) {
+        else if (typeRef instanceof CSharpRefTypeRef refTypeRef) {
             if (!BitUtil.isSet(flags, NO_REF)) {
-                builder.append(((CSharpRefTypeRef) typeRef).getType().name());
+                builder.append(refTypeRef.getType().name());
                 builder.append(" ");
             }
-            appendTypeRef(builder, ((CSharpRefTypeRef) typeRef).getInnerTypeRef(), flags);
+            appendTypeRef(builder, refTypeRef.getInnerTypeRef(), flags);
         }
-        else if (typeRef instanceof CSharpEmptyGenericWrapperTypeRef) {
-            appendTypeRef(builder, ((CSharpEmptyGenericWrapperTypeRef) typeRef).getInnerTypeRef(), flags | NO_GENERIC_ARGUMENTS);
+        else if (typeRef instanceof CSharpEmptyGenericWrapperTypeRef wrapperTypeRef) {
+            appendTypeRef(builder, wrapperTypeRef.getInnerTypeRef(), flags | NO_GENERIC_ARGUMENTS);
             builder.append("<>");
         }
-        else if (typeRef instanceof CSharpTupleTypeRef) {
-            CSharpTupleTypeRef tupleTypeRef = (CSharpTupleTypeRef) typeRef;
-
+        else if (typeRef instanceof CSharpTupleTypeRef tupleTypeRef) {
             PsiNameIdentifierOwner[] variables = tupleTypeRef.getVariables();
             DotNetTypeRef[] typeRefs = tupleTypeRef.getTypeRefs();
 
@@ -214,8 +215,8 @@ public class CSharpTypeRefPresentationUtil {
             }
             builder.append(")");
         }
-        else if (typeRef instanceof DotNetPointerTypeRef) {
-            appendTypeRef(builder, ((DotNetPointerTypeRef) typeRef).getInnerTypeRef(), flags);
+        else if (typeRef instanceof DotNetPointerTypeRef ptrTypeRef) {
+            appendTypeRef(builder, ptrTypeRef.getInnerTypeRef(), flags);
             builder.append("*");
         }
         else {
@@ -225,11 +226,11 @@ public class CSharpTypeRefPresentationUtil {
             PsiElement element = typeResolveResult.getElement();
 
             if (BitUtil.isSet(flags, NULLABLE)) {
-                if (element instanceof DotNetTypeDeclaration) {
-                    String vmQName = ((DotNetTypeDeclaration) element).getVmQName();
+                if (element instanceof DotNetTypeDeclaration typeDecl) {
+                    String vmQName = typeDecl.getVmQName();
 
                     if (DotNetTypes.System.Nullable$1.equals(vmQName)) {
-                        DotNetGenericParameter[] genericParameters = ((DotNetTypeDeclaration) element).getGenericParameters();
+                        DotNetGenericParameter[] genericParameters = typeDecl.getGenericParameters();
 
                         if (genericParameters.length > 0) {
                             DotNetGenericParameter firstParameter = genericParameters[0];
@@ -246,25 +247,30 @@ public class CSharpTypeRefPresentationUtil {
                 }
             }
 
-            if (element instanceof DotNetQualifiedElement) {
+            if (element instanceof DotNetQualifiedElement qElem) {
                 if (BitUtil.isSet(flags, ONLY_VM_QNAME)) {
-                    if (element instanceof DotNetTypeDeclaration typeDeclaration) {
-                        builder.append(typeDeclaration.getVmQName());
-                    } else {
-                        builder.append(((DotNetQualifiedElement) element).getPresentableQName());
+                    if (qElem instanceof DotNetTypeDeclaration typeDecl) {
+                        builder.append(typeDecl.getVmQName());
                     }
-                } else {
-                    String qName = ((DotNetQualifiedElement) element).getPresentableQName();
-                    String name = ((DotNetQualifiedElement) element).getName();
+                    else {
+                        builder.append(qElem.getPresentableQName());
+                    }
+                }
+                else {
+                    String qName = qElem.getPresentableQName();
+                    String name = qElem.getName();
 
-                    String typeAsKeyword = BitUtil.isSet(flags, FORCE_TYPE_KEYWORD) ||
-                        CSharpCodeGenerationSettings.getInstance(typeRef.getProject()).USE_LANGUAGE_DATA_TYPES ? ourTypesAsKeywords.get(qName) : null;
+                    String typeAsKeyword = BitUtil.isSet(flags, FORCE_TYPE_KEYWORD)
+                        || CSharpCodeGenerationSettings.getInstance(typeRef.getProject()).USE_LANGUAGE_DATA_TYPES
+                        ? ourTypesAsKeywords.get(qName)
+                        : null;
 
                     if (BitUtil.isSet(flags, QUALIFIED_NAME)) {
                         if ((BitUtil.isSet(flags, TYPE_KEYWORD) || BitUtil.isSet(flags, FORCE_TYPE_KEYWORD)) && typeAsKeyword != null) {
                             builder.append(typeAsKeyword);
                         }
-                        else if (element instanceof DotNetTypeDeclaration typeDeclaration && hasOuterTypeArguments(typeDeclaration, genericExtractor)) {
+                        else if (qElem instanceof DotNetTypeDeclaration typeDeclaration
+                            && hasOuterTypeArguments(typeDeclaration, genericExtractor)) {
                             // Class<Mammal>.Enum - the arguments of the outer generic type
                             appendOuterTypes(builder, typeDeclaration, genericExtractor, flags);
                             builder.append(name);
@@ -283,26 +289,30 @@ public class CSharpTypeRefPresentationUtil {
                     }
                 }
             }
-            else if (element instanceof PsiNamedElement) {
-                builder.append(((PsiNamedElement) element).getName());
+            else if (element instanceof PsiNamedElement namedElem) {
+                builder.append(namedElem.getName());
             }
             else {
                 builder.append(BitUtil.isSet(flags, TYPE_KEYWORD) ? "object" : "Object");
             }
 
             if (!BitUtil.isSet(flags, NO_GENERIC_ARGUMENTS)) {
-                if (element instanceof DotNetGenericParameterListOwner) {
-                    DotNetGenericParameter[] genericParameters = ((DotNetGenericParameterListOwner) element).getGenericParameters();
+                if (element instanceof DotNetGenericParameterListOwner paramListOwner) {
+                    DotNetGenericParameter[] genericParameters = paramListOwner.getGenericParameters();
                     if (genericParameters.length > 0) {
                         builder.append("<");
-                        StubBlockUtil.join(builder, genericParameters, (t, v) -> {
-                            DotNetTypeRef extractedTypeRef = genericExtractor.extract(v);
-                            if (extractedTypeRef == null) {
-                                extractedTypeRef = new CSharpTypeRefFromGenericParameter(v);
-                            }
-                            appendTypeRef(t, extractedTypeRef, flags);
-                            return null;
-                        }, ", ");
+                        StubBlockUtil.join(
+                            builder,
+                            genericParameters,
+                            (sb, v) -> {
+                                DotNetTypeRef extractedTypeRef = genericExtractor.extract(v);
+                                if (extractedTypeRef == null) {
+                                    extractedTypeRef = new CSharpTypeRefFromGenericParameter(v);
+                                }
+                                appendTypeRef(sb, extractedTypeRef, flags);
+                            },
+                            ", "
+                        );
                         builder.append(">");
                     }
                 }
