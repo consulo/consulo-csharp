@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.refactoring.changeSignature;
 
 import consulo.annotation.access.RequiredReadAction;
@@ -170,15 +169,14 @@ public class CSharpChangeSignatureUsageProcessor implements ChangeSignatureUsage
         StubBlockUtil.join(
             builder,
             sharpChangeInfo.getNewParameters(),
-            (stringBuilder, parameterInfo) -> {
+            (sb, parameterInfo) -> {
                 CSharpModifier modifier = parameterInfo.getModifier();
                 if (modifier != null) {
-                    stringBuilder.append(modifier.getPresentableText()).append(" ");
+                    sb.append(modifier.getPresentableText()).append(" ");
                 }
-                stringBuilder.append(parameterInfo.getTypeText());
-                stringBuilder.append(" ");
-                stringBuilder.append(parameterInfo.getName());
-                return null;
+                sb.append(parameterInfo.getTypeText());
+                sb.append(" ");
+                sb.append(parameterInfo.getName());
             },
             ", "
         );

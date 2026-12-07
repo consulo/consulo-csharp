@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.refactoring.changeSignature;
 
 import consulo.annotation.access.RequiredReadAction;
@@ -62,7 +61,6 @@ import consulo.usage.UsageInfo;
 import consulo.usage.UsageViewDescriptor;
 import consulo.util.lang.Comparing;
 import consulo.util.lang.StringUtil;
-import consulo.util.lang.function.PairFunction;
 import org.jspecify.annotations.Nullable;
 
 import javax.swing.*;
@@ -71,22 +69,25 @@ import javax.swing.event.TableModelListener;
 import javax.swing.table.TableColumn;
 import java.awt.*;
 import java.awt.event.ItemEvent;
-import java.awt.event.ItemListener;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-;
-
 /**
  * @author VISTALL
- * @since 20.05.14
+ * @since 2014-05-20
  */
-public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CSharpParameterInfo, DotNetLikeMethodDeclaration, CSharpAccessModifier, CSharpMethodDescriptor,
+public class CSharpChangeSignatureDialog
+    extends ChangeSignatureDialogBase<CSharpParameterInfo, DotNetLikeMethodDeclaration, CSharpAccessModifier, CSharpMethodDescriptor,
     CSharpParameterTableModelItem, CSharpParameterTableModel> {
-    public CSharpChangeSignatureDialog(Project project, CSharpMethodDescriptor method, boolean allowDelegation, PsiElement defaultValueContext) {
+    public CSharpChangeSignatureDialog(
+        Project project,
+        CSharpMethodDescriptor method,
+        boolean allowDelegation,
+        PsiElement defaultValueContext
+    ) {
         super(project, method, allowDelegation, defaultValueContext);
     }
 
@@ -125,7 +126,7 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
             private EditorTextField myTypeEditor;
             private EditorTextField myNameEditor;
             private EditorTextField myDefaultValueEditor;
-            private ComboBox myModifierComboBox;
+            private ComboBox<CSharpModifier> myModifierComboBox;
 
             @Override
             public void prepareEditor(JTable table, int row) {
@@ -134,21 +135,18 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
                 JPanel topPanel = new JPanel(new GridLayout(1, 3));
                 add(topPanel, BorderLayout.NORTH);
 
-                myModifierComboBox = new ComboBox();
+                myModifierComboBox = new ComboBox<>();
                 myModifierComboBox.addItem(null);
                 for (CSharpModifier modifier : CSharpParameterInfo.ourParameterModifiers) {
                     myModifierComboBox.addItem(modifier);
                 }
-                myModifierComboBox.addItemListener(new ItemListener() {
-                    @Override
-                    public void itemStateChanged(ItemEvent e) {
-                        if (e.getStateChange() == ItemEvent.SELECTED) {
-                            item.parameter.setModifier((CSharpModifier) myModifierComboBox.getSelectedItem());
-                            updateSignature();
-                        }
+                myModifierComboBox.addItemListener(e -> {
+                    if (e.getStateChange() == ItemEvent.SELECTED) {
+                        item.parameter.setModifier((CSharpModifier) myModifierComboBox.getSelectedItem());
+                        updateSignature();
                     }
                 });
-                myModifierComboBox.setRenderer(new ListCellRendererWrapper<CSharpModifier>() {
+                myModifierComboBox.setRenderer(new ListCellRendererWrapper<>() {
                     @Override
                     public void customize(JList list, CSharpModifier value, int index, boolean selected, boolean hasFocus) {
                         setText(value == null ? "" : value.getPresentableText());
@@ -159,7 +157,7 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
 
                 topPanel.add(createLabeledPanel("Modifier:", myModifierComboBox));
 
-                final Document document = PsiDocumentManager.getInstance(getProject()).getDocument(item.typeCodeFragment);
+                Document document = PsiDocumentManager.getInstance(getProject()).getDocument(item.typeCodeFragment);
                 myTypeEditor = new EditorTextField(document, getProject(), getFileType());
                 myTypeEditor.addDocumentListener(getSignatureUpdater());
                 myTypeEditor.setPreferredWidth(t.getWidth() / 2);
@@ -172,8 +170,8 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
                 topPanel.add(createLabeledPanel("Name:", myNameEditor));
 
                 if (item.parameter.getOldIndex() == -1) {
-                    final JPanel additionalPanel = new JPanel(new BorderLayout());
-                    final Document doc = PsiDocumentManager.getInstance(getProject()).getDocument(item.defaultValueCodeFragment);
+                    JPanel additionalPanel = new JPanel(new BorderLayout());
+                    Document doc = PsiDocumentManager.getInstance(getProject()).getDocument(item.defaultValueCodeFragment);
                     myDefaultValueEditor = new EditorTextField(doc, getProject(), getFileType());
                     myDefaultValueEditor.setPreferredWidth(t.getWidth() / 3);
                     myDefaultValueEditor.addDocumentListener(new RowEditorChangeListener(2));
@@ -185,38 +183,31 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
 
             @Override
             public JBTableRow getValue() {
-                return new JBTableRow() {
-                    @Override
-                    public Object getValueAt(int column) {
-                        switch (column) {
-                            case 0:
-                                return item.typeCodeFragment;
-                            case 1:
-                                return myNameEditor.getText().trim();
-                            case 2:
-                                return item.defaultValueCodeFragment;
-                            case 3:
-                                return myModifierComboBox.getSelectedItem();
-                        }
-                        return null;
-                    }
+                return column -> switch (column) {
+                    case 0 -> item.typeCodeFragment;
+                    case 1 -> myNameEditor.getText().trim();
+                    case 2 -> item.defaultValueCodeFragment;
+                    case 3 -> myModifierComboBox.getSelectedItem();
+                    default -> null;
                 };
             }
 
             @Override
+            @RequiredReadAction
             public JComponent getPreferredFocusedComponent() {
-                final MouseEvent me = getMouseEvent();
+                MouseEvent me = getMouseEvent();
                 if (me == null) {
                     return myTypeEditor.getFocusTarget();
                 }
-                final double x = me.getPoint().getX();
-                return x <= getTypesColumnWidth() ? myTypeEditor.getFocusTarget() : myDefaultValueEditor == null || x <= getNamesColumnWidth() ? myNameEditor.getFocusTarget() : myDefaultValueEditor
-                    .getFocusTarget();
+                double x = me.getPoint().getX();
+                return x <= getTypesColumnWidth() ? myTypeEditor.getFocusTarget()
+                    : myDefaultValueEditor == null || x <= getNamesColumnWidth() ? myNameEditor.getFocusTarget()
+                    : myDefaultValueEditor.getFocusTarget();
             }
 
             @Override
             public JComponent[] getFocusableComponents() {
-                final List<JComponent> focusable = new ArrayList<>();
+                List<JComponent> focusable = new ArrayList<>();
                 focusable.add(myTypeEditor.getFocusTarget());
                 focusable.add(myNameEditor.getFocusTarget());
                 if (myDefaultValueEditor != null) {
@@ -251,17 +242,17 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
 
     @Override
     @RequiredUIAccess
-    protected JComponent getRowPresentation(ParameterTableModelItemBase<CSharpParameterInfo> item, boolean selected, final boolean focused) {
-        final String typeText = item.typeCodeFragment.getText();
+    protected JComponent getRowPresentation(ParameterTableModelItemBase<CSharpParameterInfo> item, boolean selected, boolean focused) {
+        String typeText = item.typeCodeFragment.getText();
         CSharpModifier modifier = item.parameter.getModifier();
         String text = "";
         if (modifier != null) {
             text = modifier.getPresentableText() + " ";
         }
-        final String separator = StringUtil.repeatSymbol(' ', getTypesMaxLength() - typeText.length() + 1);
+        String separator = StringUtil.repeatSymbol(' ', getTypesMaxLength() - typeText.length() + 1);
 
         text += typeText + separator + item.parameter.getName();
-        final String defaultValue = item.defaultValueCodeFragment.getText();
+        String defaultValue = item.defaultValueCodeFragment.getText();
         String tail = "";
         if (StringUtil.isNotEmpty(defaultValue)) {
             tail += " argument value = " + defaultValue;
@@ -284,34 +275,32 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
             public void tableChanged(TableModelEvent e) {
                 if (e.getType() == TableModelEvent.INSERT) {
                     t.getModel().removeTableModelListener(this);
-                    final TableColumnAnimator animator = new TableColumnAnimator(t);
+                    TableColumnAnimator animator = new TableColumnAnimator(t);
                     animator.setStep(48);
                     animator.addColumn(defaultValue, (t.getWidth() - 48) / 3);
                     animator.addColumn(varArg, 48);
-                    animator.startAndDoWhenDone(new Runnable() {
-                        @Override
-                        public void run() {
-                            t.editCellAt(t.getRowCount() - 1, 0);
-                        }
-                    });
+                    animator.startAndDoWhenDone(() -> t.editCellAt(t.getRowCount() - 1, 0));
                     animator.start();
                 }
             }
         });
     }
 
+    @RequiredReadAction
     private int getTypesColumnWidth() {
         return getColumnWidth(0);
     }
 
+    @RequiredReadAction
     private int getNamesColumnWidth() {
         return getColumnWidth(1);
     }
 
+    @RequiredReadAction
     private int getTypesMaxLength() {
         int len = 0;
         for (ParameterTableModelItemBase<CSharpParameterInfo> item : myParametersTableModel.getItems()) {
-            final String text = item.typeCodeFragment == null ? null : item.typeCodeFragment.getText();
+            String text = item.typeCodeFragment == null ? null : item.typeCodeFragment.getText();
             len = Math.max(len, text == null ? 0 : text.length());
         }
         return len;
@@ -320,12 +309,13 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
     private int getNamesMaxLength() {
         int len = 0;
         for (ParameterTableModelItemBase<CSharpParameterInfo> item : myParametersTableModel.getItems()) {
-            final String text = item.parameter.getName();
+            String text = item.parameter.getName();
             len = Math.max(len, text == null ? 0 : text.length());
         }
         return len;
     }
 
+    @RequiredReadAction
     private int getColumnWidth(int index) {
         int letters = getTypesMaxLength() + (index == 0 ? 1 : getNamesMaxLength() + 2);
         consulo.ui.font.Font font = EditorColorsManager.getInstance().getGlobalScheme().getFont(EditorFontType.PLAIN);
@@ -405,7 +395,9 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
         int i = 0;
         for (ParameterTableModelItemBase<CSharpParameterInfo> item : myParametersTableModel.getItems()) {
             DotNetParameter parameter = item.parameter.getParameter();
-            DotNetTypeRef typeRef = parameter == null ? new CSharpTypeRefByQName(myDefaultValueContext, DotNetTypes.System.Object) : parameter.toTypeRef(true);
+            DotNetTypeRef typeRef = parameter == null
+                ? new CSharpTypeRefByQName(myDefaultValueContext, DotNetTypes.System.Object)
+                : parameter.toTypeRef(true);
 
             CSharpParameterInfo e = new CSharpParameterInfo(item.parameter.getName(), item.parameter.getParameter(), typeRef, i++);
 
@@ -433,7 +425,11 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
 
     @Nullable
     @Override
-    protected CallerChooserBase<DotNetLikeMethodDeclaration> createCallerChooser(String title, Tree treeToReuse, Consumer<Set<DotNetLikeMethodDeclaration>> callback) {
+    protected CallerChooserBase<DotNetLikeMethodDeclaration> createCallerChooser(
+        String title,
+        Tree treeToReuse,
+        Consumer<Set<DotNetLikeMethodDeclaration>> callback
+    ) {
         return null;
     }
 
@@ -489,10 +485,10 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
             builder.append(methodDeclaration.getName());
         }
         builder.append("(");
-        StubBlockUtil.join(builder, sharpChangeInfo.getNewParameters(), new PairFunction<StringBuilder, CSharpParameterInfo, Void>() {
-            @Nullable
-            @Override
-            public Void fun(StringBuilder b, CSharpParameterInfo parameterInfo) {
+        StubBlockUtil.join(
+            builder,
+            sharpChangeInfo.getNewParameters(),
+            (b, parameterInfo) -> {
                 CSharpModifier modifier = parameterInfo.getModifier();
                 if (modifier != null) {
                     b.append(modifier.getPresentableText()).append(" ");
@@ -500,9 +496,9 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
                 b.append(parameterInfo.getTypeText());
                 b.append(" ");
                 b.append(parameterInfo.getName());
-                return null;
-            }
-        }, ", ");
+            },
+            ", "
+        );
 
         builder.append(");");
 
@@ -511,10 +507,10 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<CShar
 
     @Override
     protected VisibilityPanelBase<CSharpAccessModifier> createVisibilityControl() {
-        return new ComboBoxVisibilityPanel<CSharpAccessModifier>(CSharpAccessModifier.VALUES) {
+        return new ComboBoxVisibilityPanel<>(CSharpAccessModifier.VALUES) {
             @Override
             protected ListCellRendererWrapper<CSharpAccessModifier> getRenderer() {
-                return new ListCellRendererWrapper<CSharpAccessModifier>() {
+                return new ListCellRendererWrapper<>() {
                     @Override
                     public void customize(JList list, CSharpAccessModifier value, int index, boolean selected, boolean hasFocus) {
                         setText(value.getPresentableText());

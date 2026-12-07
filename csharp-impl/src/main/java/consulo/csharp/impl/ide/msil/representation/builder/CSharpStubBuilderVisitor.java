@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.msil.representation.builder;
 
 import consulo.annotation.access.RequiredReadAction;
@@ -36,8 +35,6 @@ import consulo.msil.lang.psi.MsilConstantValue;
 import consulo.msil.lang.psi.MsilCustomAttribute;
 import consulo.project.Project;
 import consulo.util.collection.ContainerUtil;
-import consulo.util.lang.function.Condition;
-import consulo.util.lang.function.PairFunction;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -46,7 +43,7 @@ import java.util.Locale;
 
 /**
  * @author VISTALL
- * @since 02.06.14
+ * @since 2014-06-02
  */
 public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
     @RequiredReadAction
@@ -63,7 +60,7 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
 
     private boolean myCompiled;
 
-    private List<StubBlock> myBlocks = new ArrayList<StubBlock>(2);
+    private List<StubBlock> myBlocks = new ArrayList<>(2);
 
     public CSharpStubBuilderVisitor(boolean compiled) {
         myCompiled = compiled;
@@ -234,7 +231,8 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
             }
 
             builder.append("operator ");
-        } else {
+        }
+        else {
             builder.append(" ");
         }
 
@@ -262,7 +260,7 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
 
     @Override
     @RequiredReadAction
-    public void visitTypeDeclaration(final CSharpTypeDeclaration declaration) {
+    public void visitTypeDeclaration(CSharpTypeDeclaration declaration) {
         StringBuilder builder = new StringBuilder();
         processAttributeListAsLine(declaration, myBlocks);
         processModifierList(builder, declaration);
@@ -292,26 +290,21 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
         }
         else {
             DotNetTypeRef[] extendTypeRefs = declaration.getExtendTypeRefs();
-            List<DotNetTypeRef> temp = ContainerUtil.filter(extendTypeRefs, new Condition<DotNetTypeRef>() {
-                @Override
-                @RequiredReadAction
-                public boolean value(DotNetTypeRef typeRef) {
-                    return !DotNetTypeRefUtil.isVmQNameEqual(typeRef, DotNetTypes.System.Object) && !DotNetTypeRefUtil.isVmQNameEqual(typeRef, DotNetTypes.System.ValueType);
-                }
-            });
+            List<DotNetTypeRef> temp = ContainerUtil.filter(
+                extendTypeRefs,
+                typeRef -> !DotNetTypeRefUtil.isVmQNameEqual(typeRef, DotNetTypes.System.Object)
+                    && !DotNetTypeRefUtil.isVmQNameEqual(typeRef, DotNetTypes.System.ValueType)
+            );
 
             if (!temp.isEmpty()) {
                 builder.append(" : ");
 
-                StubBlockUtil.join(builder, temp, new PairFunction<StringBuilder, DotNetTypeRef, Void>() {
-                    @Nullable
-                    @Override
-                    @RequiredReadAction
-                    public Void fun(StringBuilder builder, DotNetTypeRef typeRef) {
-                        appendTypeRef(declaration.getProject(), builder, typeRef);
-                        return null;
-                    }
-                }, ", ");
+                StubBlockUtil.join(
+                    builder,
+                    temp,
+                    (sb, typeRef) -> appendTypeRef(declaration.getProject(), sb, typeRef),
+                    ", "
+                );
             }
         }
         processGenericConstraintList(builder, declaration);
@@ -325,7 +318,11 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
 
     @RequiredReadAction
     public static void appendTypeRef(Project project, StringBuilder builder, DotNetTypeRef typeRef) {
-        CSharpTypeRefPresentationUtil.appendTypeRef(builder, typeRef, CSharpTypeRefPresentationUtil.QUALIFIED_NAME | CSharpTypeRefPresentationUtil.FORCE_TYPE_KEYWORD);
+        CSharpTypeRefPresentationUtil.appendTypeRef(
+            builder,
+            typeRef,
+            CSharpTypeRefPresentationUtil.QUALIFIED_NAME | CSharpTypeRefPresentationUtil.FORCE_TYPE_KEYWORD
+        );
     }
 
     @RequiredReadAction
@@ -361,42 +358,41 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
             return;
         }
         builder.append("<");
-        StubBlockUtil.join(builder, genericParameters, new PairFunction<StringBuilder, DotNetGenericParameter, Void>() {
-            @Nullable
-            @Override
-            @RequiredReadAction
-            public Void fun(StringBuilder t, DotNetGenericParameter v) {
-                appendAttributeList(v, t, v.getAttributes());
+        StubBlockUtil.join(
+            builder,
+            genericParameters,
+            (sb, v) -> {
+                appendAttributeList(v, sb, v.getAttributes());
 
                 if (v.hasModifier(CSharpModifier.OUT)) {
-                    t.append("out ");
+                    sb.append("out ");
                 }
                 else if (v.hasModifier(CSharpModifier.IN)) {
-                    t.append("in ");
+                    sb.append("in ");
                 }
-                t.append(v.getName());
-                return null;
-            }
-        }, ", ");
+                sb.append(v.getName());
+            },
+            ", "
+        );
         builder.append(">");
     }
 
-    private static void processGenericConstraintList(final StringBuilder builder, final CSharpGenericConstraintOwner owner) {
+    private static void processGenericConstraintList(StringBuilder builder, CSharpGenericConstraintOwner owner) {
         CSharpGenericConstraint[] genericConstraints = owner.getGenericConstraints();
         if (genericConstraints.length == 0) {
             return;
         }
 
         builder.append(" ");
-        StubBlockUtil.join(builder, genericConstraints, new PairFunction<StringBuilder, CSharpGenericConstraint, Void>() {
-            @Nullable
-            @Override
-            public Void fun(final StringBuilder builder, CSharpGenericConstraint v) {
-                builder.append("where ");
+        StubBlockUtil.join(
+            builder,
+            genericConstraints,
+            (sb, v) -> {
+                sb.append("where ");
                 DotNetGenericParameter resolve = v.resolve();
                 assert resolve != null;
-                builder.append(resolve.getName());
-                builder.append(" : ");
+                sb.append(resolve.getName());
+                sb.append(" : ");
 
                 CSharpGenericConstraintValue[] genericConstraintValues = v.getGenericConstraintValues();
                 for (CSharpGenericConstraintValue genericConstraintValue : genericConstraintValues) {
@@ -405,47 +401,46 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
                         public void visitGenericConstraintKeywordValue(CSharpGenericConstraintKeywordValue value) {
                             IElementType keywordElementType = value.getKeywordElementType();
                             if (keywordElementType == CSharpTokens.STRUCT_KEYWORD) {
-                                builder.append("struct");
+                                sb.append("struct");
                             }
                             else if (keywordElementType == CSharpTokens.CLASS_KEYWORD) {
-                                builder.append("class");
+                                sb.append("class");
                             }
                             else if (keywordElementType == CSharpTokens.NEW_KEYWORD) {
-                                builder.append("new()");
+                                sb.append("new()");
                             }
                         }
 
                         @Override
                         @RequiredReadAction
                         public void visitGenericConstraintTypeValue(CSharpGenericConstraintTypeValue value) {
-                            appendTypeRef(owner.getProject(), builder, value.toTypeRef());
+                            appendTypeRef(owner.getProject(), sb, value.toTypeRef());
                         }
                     });
                 }
-                return null;
-            }
-        }, " ");
+            },
+            " "
+        );
     }
 
-    private static void processParameterList(final DotNetParameterListOwner declaration, StringBuilder builder, char p1, char p2) {
+    private static void processParameterList(DotNetParameterListOwner declaration, StringBuilder builder, char p1, char p2) {
         builder.append(p1);
-        StubBlockUtil.join(builder, declaration.getParameters(), new PairFunction<StringBuilder, DotNetParameter, Void>() {
-            @Nullable
-            @Override
-            @RequiredReadAction
-            public Void fun(StringBuilder t, DotNetParameter v) {
-                appendAttributeList(t, v);
-                processModifierList(t, v);
+        StubBlockUtil.join(
+            builder,
+            declaration.getParameters(),
+            (sb, v) -> {
+                appendAttributeList(sb, v);
+                processModifierList(sb, v);
                 DotNetTypeRef typeRef = v.toTypeRef(false);
-                CSharpNullableStubUtil.appendTypeRef(t, typeRef, CSharpNullableStubUtil.getFlags(v));
+                CSharpNullableStubUtil.appendTypeRef(sb, typeRef, CSharpNullableStubUtil.getFlags(v));
                 if (typeRef != CSharpStaticTypeRef.__ARGLIST_TYPE) {
-                    t.append(" ");
-                    appendValidName(t, v.getName());
-                    appendInitializer(t, v);
+                    sb.append(" ");
+                    appendValidName(sb, v.getName());
+                    appendInitializer(sb, v);
                 }
-                return null;
-            }
-        }, ", ");
+            },
+            ", "
+        );
         builder.append(p2);
     }
 
@@ -459,7 +454,12 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
     }
 
     @RequiredReadAction
-    public static void processAttributeListAsLine(PsiElement scope, List<StubBlock> blocks, DotNetAttributeTargetType targetType, DotNetAttribute[] attributes) {
+    public static void processAttributeListAsLine(
+        PsiElement scope,
+        List<StubBlock> blocks,
+        DotNetAttributeTargetType targetType,
+        DotNetAttribute[] attributes
+    ) {
         for (DotNetAttribute dotNetAttribute : CSharpNullableStubUtil.withoutNullableAttributes(attributes)) {
             StringBuilder builder = new StringBuilder();
             builder.append("[");
@@ -469,25 +469,22 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
             }
             appendTypeRef(scope.getProject(), builder, dotNetAttribute.toTypeRef());
 
-            if (dotNetAttribute instanceof CSharpAttribute) {
-                DotNetExpression[] parameterExpressions = ((CSharpAttribute) dotNetAttribute).getParameterExpressions();
+            if (dotNetAttribute instanceof CSharpAttribute attr) {
+                DotNetExpression[] parameterExpressions = attr.getParameterExpressions();
                 if (parameterExpressions.length > 0) {
                     builder.append("(");
-                    StubBlockUtil.join(builder, parameterExpressions, new PairFunction<StringBuilder, DotNetExpression, Void>() {
-                        @Nullable
-                        @Override
-                        @RequiredReadAction
-                        public Void fun(StringBuilder builder, DotNetExpression dotNetExpression) {
-                            builder.append(dotNetExpression.getText());
-                            return null;
-                        }
-                    }, ", ");
+                    StubBlockUtil.join(
+                        builder,
+                        parameterExpressions,
+                        (sb, dotNetExpression) -> sb.append(dotNetExpression.getText()),
+                        ", "
+                    );
 
                     builder.append(")");
                 }
             }
-            else if (dotNetAttribute instanceof MsilCustomAttribute) {
-                CSharpAttributeStubBuilder.append(builder, (MsilCustomAttribute) dotNetAttribute);
+            else if (dotNetAttribute instanceof MsilCustomAttribute customAttr) {
+                CSharpAttributeStubBuilder.append(builder, customAttr);
             }
             builder.append("]");
             blocks.add(new LineStubBlock(builder));
@@ -495,7 +492,7 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
     }
 
     @RequiredReadAction
-    private static void appendAttributeList(final StringBuilder builder, final DotNetModifierListOwner owner) {
+    private static void appendAttributeList(StringBuilder builder, DotNetModifierListOwner owner) {
         DotNetModifierList modifierList = owner.getModifierList();
         if (modifierList == null) {
             return;
@@ -509,43 +506,40 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
     }
 
     @RequiredReadAction
-    private static void appendAttributeList(final PsiElement scope, final StringBuilder builder, final DotNetAttribute[] allAttributes) {
+    private static void appendAttributeList(PsiElement scope, StringBuilder builder, DotNetAttribute[] allAttributes) {
         DotNetAttribute[] attributes = CSharpNullableStubUtil.withoutNullableAttributes(allAttributes);
         if (attributes.length == 0) {
             return;
         }
 
         builder.append("[");
-        StubBlockUtil.join(builder, attributes, new PairFunction<StringBuilder, DotNetAttribute, Void>() {
-            @Override
-            @RequiredReadAction
-            public Void fun(StringBuilder builder, DotNetAttribute dotNetAttribute) {
-                appendTypeRef(scope.getProject(), builder, dotNetAttribute.toTypeRef());
+        StubBlockUtil.join(
+            builder,
+            attributes,
+            (sb, dotNetAttribute) -> {
+                appendTypeRef(scope.getProject(), sb, dotNetAttribute.toTypeRef());
 
-                if (dotNetAttribute instanceof CSharpAttribute) {
-                    DotNetExpression[] parameterExpressions = ((CSharpAttribute) dotNetAttribute).getParameterExpressions();
+                if (dotNetAttribute instanceof CSharpAttribute attr) {
+                    DotNetExpression[] parameterExpressions = attr.getParameterExpressions();
                     if (parameterExpressions.length > 0) {
-                        builder.append("(");
+                        sb.append("(");
 
-                        StubBlockUtil.join(builder, parameterExpressions, new PairFunction<StringBuilder, DotNetExpression, Void>() {
-                            @Nullable
-                            @Override
-                            @RequiredReadAction
-                            public Void fun(StringBuilder builder, DotNetExpression dotNetExpression) {
-                                builder.append(dotNetExpression.getText());
-                                return null;
-                            }
-                        }, ", ");
+                        StubBlockUtil.join(
+                            sb,
+                            parameterExpressions,
+                            (thisBuilder, dotNetExpression) -> thisBuilder.append(dotNetExpression.getText()),
+                            ", "
+                        );
 
-                        builder.append(")");
+                        sb.append(")");
                     }
                 }
-                else if (dotNetAttribute instanceof MsilCustomAttribute) {
-                    CSharpAttributeStubBuilder.append(builder, (MsilCustomAttribute) dotNetAttribute);
+                else if (dotNetAttribute instanceof MsilCustomAttribute customAttr) {
+                    CSharpAttributeStubBuilder.append(sb, customAttr);
                 }
-                return null;
-            }
-        }, ", ");
+            },
+            ", "
+        );
         builder.append("] ");
     }
 
@@ -581,8 +575,9 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
                 continue;
             }
 
-            if ((dotNetModifier == CSharpModifier.ABSTRACT || dotNetModifier == CSharpModifier.PUBLIC) && owner instanceof DotNetXAccessor &&
-                isInterface(owner.getParent().getParent())) {
+            if ((dotNetModifier == CSharpModifier.ABSTRACT || dotNetModifier == CSharpModifier.PUBLIC)
+                && owner instanceof DotNetXAccessor
+                && isInterface(owner.getParent().getParent())) {
                 continue;
             }
 
@@ -590,8 +585,9 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
         }
     }
 
+    @RequiredReadAction
     private static boolean isInterface(@Nullable PsiElement element) {
-        return element instanceof CSharpTypeDeclaration && ((CSharpTypeDeclaration) element).isInterface();
+        return element instanceof CSharpTypeDeclaration typeDecl && typeDecl.isInterface();
     }
 
     public static void appendValidName(StringBuilder builder, String name) {
@@ -604,12 +600,12 @@ public class CSharpStubBuilderVisitor extends CSharpElementVisitor {
     @RequiredReadAction
     private static void appendInitializer(StringBuilder builder, DotNetVariable variable) {
         DotNetExpression initializer = variable.getInitializer();
-        if (initializer instanceof MsilConstantValue) {
-            IElementType valueType = ((MsilConstantValue) initializer).getValueType();
+        if (initializer instanceof MsilConstantValue constVal) {
+            IElementType valueType = constVal.getValueType();
             if (valueType == null) {
                 return;
             }
-            String valueText = ((MsilConstantValue) initializer).getValueText();
+            String valueText = constVal.getValueText();
             if (valueText == null) {
                 return;
             }
