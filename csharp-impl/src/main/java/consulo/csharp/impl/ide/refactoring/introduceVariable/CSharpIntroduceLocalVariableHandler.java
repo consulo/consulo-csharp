@@ -22,6 +22,7 @@ import consulo.application.Result;
 import consulo.csharp.impl.ide.completion.expected.ExpectedTypeInfo;
 import consulo.csharp.impl.ide.completion.expected.ExpectedTypeVisitor;
 import consulo.csharp.impl.ide.highlight.check.impl.CS0023;
+import consulo.csharp.impl.localize.CSharpRefactoringLocalize;
 import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.impl.psi.CSharpTypeRefPresentationUtil;
@@ -41,22 +42,23 @@ import consulo.dotnet.psi.resolve.DotNetTypeRef;
 import consulo.dotnet.psi.resolve.DotNetTypeResolveResult;
 import consulo.language.editor.WriteCommandAction;
 import consulo.language.editor.refactoring.RefactoringBundle;
+import consulo.document.util.TextRange;
 import consulo.language.editor.refactoring.introduce.inplace.InplaceVariableIntroducer;
+import consulo.language.editor.refactoring.rename.inplace.TemplateSettingsInlay;
+import consulo.language.editor.template.TemplateManager;
+import consulo.language.editor.template.TemplateState;
 import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiWhiteSpace;
 import consulo.project.Project;
+import consulo.ui.CheckBox;
+import consulo.ui.Component;
 import consulo.ui.annotation.RequiredUIAccess;
-import consulo.ui.ex.awt.JBUI;
-import consulo.ui.ex.awt.NonFocusableCheckBox;
+import consulo.ui.layout.VerticalLayout;
 import consulo.util.lang.StringUtil;
 
 import org.jspecify.annotations.Nullable;
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.ItemEvent;
-import java.awt.event.ItemListener;
 import java.util.Collection;
 import java.util.List;
 
@@ -114,10 +116,18 @@ public class CSharpIntroduceLocalVariableHandler extends CSharpIntroduceHandler
 	{
 		return new CSharpInplaceVariableIntroducer(target, operation, occurrences)
 		{
-			private JCheckBox myUseVarType;
-			private JCheckBox myConstant;
+			private @Nullable CheckBox myUseVarType;
+			private @Nullable CheckBox myConstant;
 
 			private boolean mySetVarAfterConstant;
+
+			{
+				// the lookup of the name tells how to reach the options behind the gear
+				if(hasOptions())
+				{
+					initPopupOptionsAdvertisement();
+				}
+			}
 
 			@RequiredReadAction
 			@Override
@@ -131,75 +141,76 @@ public class CSharpIntroduceLocalVariableHandler extends CSharpIntroduceHandler
 				return super.getVariableEndOffset(variable);
 			}
 
-			@Nullable
+			@RequiredReadAction
+			private boolean hasOptions()
+			{
+				DotNetExpression initializer = getVariable() instanceof CSharpLocalVariable variable ? variable.getInitializer() : null;
+				return initializer != null && (canUseVar(initializer) || CSharpConstantUtil.isConstant(initializer));
+			}
+
+			/**
+			 * The options are behind a gear after the name rather than in a balloon: whether the type of the variable is
+			 * var, and whether it is a constant.
+			 */
 			@Override
 			@RequiredUIAccess
-			protected JComponent getComponent()
+			protected void afterTemplateStart()
 			{
-				CSharpLocalVariable variable = (CSharpLocalVariable) getVariable();
-				if(variable == null)
+				super.afterTemplateStart();
+				if(!hasOptions())
 				{
-					return null;
+					return;
 				}
-				final DotNetExpression initializer = variable.getInitializer();
-				assert initializer != null;
+				TemplateState templateState = TemplateManager.getInstance(myProject).getTemplateState(myEditor);
+				TextRange range = templateState == null ? null : templateState.getCurrentVariableRange();
+				if(range != null)
+				{
+					TemplateSettingsInlay.create(templateState, range.getEndOffset(), this::createOptions);
+				}
+			}
 
-				int nextX = 0;
+			@RequiredUIAccess
+			private Component createOptions()
+			{
+				VerticalLayout options = VerticalLayout.create();
+				CSharpLocalVariable variable = (CSharpLocalVariable) getVariable();
+				DotNetExpression initializer = variable == null ? null : variable.getInitializer();
+				myUseVarType = null;
+				myConstant = null;
+				if(initializer == null)
+				{
+					return options;
+				}
+
 				if(canUseVar(initializer))
 				{
-					myUseVarType = new NonFocusableCheckBox("Use var type?");
-					myUseVarType.setMnemonic('v');
-					myUseVarType.setSelected(CSharpCodeGenerationSettings.getInstance(myProject).USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE);
-					myUseVarType.addItemListener(new ItemListener()
+					CheckBox useVarType = CheckBox.create(CSharpRefactoringLocalize.introduceVariableDeclareVarType());
+					useVarType.setValue(variable.toTypeRef(false) == DotNetTypeRef.AUTO_TYPE || isVarType(variable));
+					useVarType.addValueListener(e ->
 					{
-						@Override
-						@RequiredUIAccess
-						public void itemStateChanged(ItemEvent e)
-						{
-							CSharpCodeGenerationSettings.getInstance(myProject).USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE = myUseVarType.isSelected();
-
-							doVarType(initializer, myUseVarType.isSelected());
-						}
+						CSharpCodeGenerationSettings.getInstance(myProject).USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE = useVarType.getValueOrError();
+						doVarType(initializer, useVarType.getValueOrError());
 					});
-					nextX++;
+					myUseVarType = useVarType;
+					options.add(useVarType);
 				}
 
 				if(CSharpConstantUtil.isConstant(initializer))
 				{
-					myConstant = new NonFocusableCheckBox("Constant?");
-					myConstant.setMnemonic('c');
-					myConstant.addItemListener(new ItemListener()
-					{
-						@Override
-						@RequiredUIAccess
-						public void itemStateChanged(ItemEvent e)
-						{
-							doConstantOrRemove(myConstant.isSelected());
-						}
-					});
+					CheckBox constant = CheckBox.create(CSharpRefactoringLocalize.introduceVariableDeclareConst());
+					constant.setValue(variable.isConstant());
+					constant.addValueListener(e -> doConstantOrRemove(constant.getValueOrError()));
+					myConstant = constant;
+					options.add(constant);
 				}
+				return options;
+			}
 
-				if(myUseVarType == null && myConstant == null)
-				{
-					return null;
-				}
-
-				final JPanel panel = new JPanel(new GridBagLayout());
-				panel.setBorder(null);
-
-				if(myUseVarType != null)
-				{
-					panel.add(myUseVarType, new GridBagConstraints(0, 1, 1, 1, 1, 0, GridBagConstraints.NORTHWEST, GridBagConstraints.HORIZONTAL, JBUI.insets(5), 0, 0));
-				}
-
-				if(myConstant != null)
-				{
-					panel.add(myConstant, new GridBagConstraints(nextX, 1, 1, 1, 1, 0, GridBagConstraints.NORTHWEST, GridBagConstraints.HORIZONTAL, JBUI.insets(5), 0, 0));
-				}
-
-				panel.add(Box.createVerticalBox(), new GridBagConstraints(0, 2, 1, 1, 1, 1, GridBagConstraints.NORTHWEST, GridBagConstraints.BOTH, JBUI.emptyInsets(), 0, 0));
-
-				return panel;
+			@RequiredReadAction
+			private boolean isVarType(CSharpLocalVariable variable)
+			{
+				DotNetType type = variable.getType();
+				return type != null && "var".equals(type.getText());
 			}
 
 			@RequiredUIAccess
@@ -216,16 +227,19 @@ public class CSharpIntroduceLocalVariableHandler extends CSharpIntroduceHandler
 					{
 						boolean oldValue = CSharpCodeGenerationSettings.getInstance(myProject).USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE;
 
-						mySetVarAfterConstant = myUseVarType.isSelected();
+						mySetVarAfterConstant = myUseVarType != null && myUseVarType.getValueOrError();
 
-						myUseVarType.setSelected(false);
+						if(myUseVarType != null)
+						{
+							myUseVarType.setValue(false);
+						}
 
 						CSharpCodeGenerationSettings.getInstance(myProject).USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE = oldValue;
 					}
 				}
-				else if(mySetVarAfterConstant)
+				else if(mySetVarAfterConstant && myUseVarType != null)
 				{
-					myUseVarType.setSelected(true);
+					myUseVarType.setValue(true);
 					mySetVarAfterConstant = false;
 				}
 
@@ -274,9 +288,9 @@ public class CSharpIntroduceLocalVariableHandler extends CSharpIntroduceHandler
 				PsiDocumentManager.getInstance(myProject).commitAllDocuments();
 
 				final CSharpLocalVariable temp = (CSharpLocalVariable) getVariable();
-				if(temp != null && temp.isConstant())
+				if(temp != null && temp.isConstant() && myConstant != null)
 				{
-					myConstant.setSelected(false);
+					myConstant.setValue(false);
 				}
 
 				new WriteCommandAction(myProject, getCommandName(), getCommandName())

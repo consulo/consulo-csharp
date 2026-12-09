@@ -1,0 +1,4 @@
+introduce.variable.declare.var.type:
+    text: Declare &var type
+introduce.variable.declare.const:
+    text: Declare &const
