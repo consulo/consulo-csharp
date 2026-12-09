@@ -13,79 +13,72 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.handlers;
 
-import consulo.language.psi.ResolveResult;
-import consulo.application.util.function.Processor;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.csharp.lang.impl.psi.source.CSharpLambdaExpressionImplUtil;
 import consulo.csharp.lang.impl.psi.source.CSharpReferenceExpressionImplUtil;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveOptions;
 import consulo.csharp.lang.impl.psi.source.resolve.MethodResolveResult;
 import consulo.csharp.lang.impl.psi.source.resolve.WeightUtil;
-import consulo.csharp.lang.impl.psi.source.resolve.methodResolving.MethodResolvePriorityInfo;
 import consulo.csharp.lang.impl.psi.source.resolve.methodResolving.MethodGroupConversion;
+import consulo.csharp.lang.impl.psi.source.resolve.methodResolving.MethodResolvePriorityInfo;
 import consulo.csharp.lang.impl.psi.source.resolve.type.CSharpLambdaResolveResult;
 import consulo.csharp.lang.psi.resolve.CSharpElementGroup;
 import consulo.dotnet.psi.DotNetLikeMethodDeclaration;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.ResolveResult;
 import consulo.language.psi.scope.GlobalSearchScope;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 27.07.2015
+ * @since 2015-07-27
  */
-public class AnyMemberKindProcessor implements KindProcessor
-{
-	@RequiredReadAction
-	@Override
-	public void process(CSharpResolveOptions options,
-						DotNetGenericExtractor defaultExtractor,
-						@Nullable PsiElement forceQualifierElement,
-						Processor<ResolveResult> processor)
-	{
-		final PsiElement element = options.getElement();
-		GlobalSearchScope resolveScope = element.getResolveScope();
-		final boolean resolveFromParent = options.isResolveFromParent();
-		final List<MethodResolveResult> methodResolveResults = new ArrayList<>();
+public class AnyMemberKindProcessor implements KindProcessor {
+    @Override
+    @RequiredReadAction
+    public void process(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
+        PsiElement element = options.getElement();
+        GlobalSearchScope resolveScope = element.getResolveScope();
+        boolean resolveFromParent = options.isResolveFromParent();
+        List<MethodResolveResult> methodResolveResults = new ArrayList<>();
 
-		CSharpReferenceExpressionImplUtil.processAnyMember(options, defaultExtractor, forceQualifierElement, new Processor<ResolveResult>()
-		{
-			@Override
-			@RequiredReadAction
-			public boolean process(ResolveResult result)
-			{
-				PsiElement resolvedElement = result.getElement();
-				if(resolvedElement instanceof CSharpElementGroup && resolveFromParent)
-				{
-					CSharpLambdaResolveResult lambdaResolveResult = CSharpLambdaExpressionImplUtil.resolveLeftLambdaTypeRef(element);
-					if(lambdaResolveResult != null)
-					{
-						for(PsiElement psiElement : ((CSharpElementGroup<?>) resolvedElement).getElements())
-						{
-							if(psiElement instanceof DotNetLikeMethodDeclaration)
-							{
-								MethodResolvePriorityInfo calc = MethodGroupConversion.calc(lambdaResolveResult, (DotNetLikeMethodDeclaration) psiElement, resolveScope);
+        CSharpReferenceExpressionImplUtil.processAnyMember(
+            options,
+            defaultExtractor,
+            forceQualifierElement,
+            result -> {
+                PsiElement resolvedElement = result.getElement();
+                if (resolvedElement instanceof CSharpElementGroup<?> elemGroup && resolveFromParent) {
+                    CSharpLambdaResolveResult lambdaResolveResult = CSharpLambdaExpressionImplUtil.resolveLeftLambdaTypeRef(element);
+                    if (lambdaResolveResult != null) {
+                        for (PsiElement psiElement : elemGroup.getElements()) {
+                            if (psiElement instanceof DotNetLikeMethodDeclaration methodDecl) {
+                                MethodResolvePriorityInfo calc = MethodGroupConversion.calc(lambdaResolveResult, methodDecl, resolveScope);
 
-								methodResolveResults.add(MethodResolveResult.createResult(calc, psiElement, result));
-							}
-						}
-					}
-				}
-				else
-				{
-					methodResolveResults.add(MethodResolveResult.createResult(MethodResolvePriorityInfo.TOP, result.getElement(), result));
-				}
-				return true;
-			}
-		});
+                                methodResolveResults.add(MethodResolveResult.createResult(calc, psiElement, result));
+                            }
+                        }
+                    }
+                }
+                else {
+                    methodResolveResults.add(MethodResolveResult.createResult(MethodResolvePriorityInfo.TOP, result.getElement(), result));
+                }
+                return true;
+            }
+        );
 
-		WeightUtil.sortAndProcess(methodResolveResults, processor, options.getElement());
-	}
+        WeightUtil.sortAndProcess(methodResolveResults, processor, options.getElement());
+    }
 }

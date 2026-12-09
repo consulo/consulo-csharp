@@ -13,28 +13,26 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.psi.resolve;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.application.util.function.Processor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiNamedElement;
 
 import java.util.Collection;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 29.09.14
+ * @since 2014-09-29
  */
-public interface CSharpElementGroup<T extends PsiElement> extends PsiNamedElement
-{
-	Collection<T> getElements();
+public interface CSharpElementGroup<T extends PsiElement> extends PsiNamedElement {
+    Collection<T> getElements();
 
-	boolean process(@RequiredReadAction Processor<? super T> processor);
+    boolean process(@RequiredReadAction Predicate<? super T> processor);
 
-	@Override
-	String getName();
+    @Override
+    String getName();
 
-	Object getKey();
+    Object getKey();
 }

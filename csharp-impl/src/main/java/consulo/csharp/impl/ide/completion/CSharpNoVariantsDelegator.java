@@ -13,15 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.completion;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
 import consulo.application.progress.ProgressManager;
-import consulo.application.util.function.Processor;
 import consulo.application.util.matcher.PrefixMatcher;
-import consulo.component.util.Iconable;
 import consulo.csharp.impl.ide.CSharpLookupElementBuilder;
 import consulo.csharp.impl.ide.codeInsight.actions.AddUsingAction;
 import consulo.csharp.impl.ide.completion.item.CSharpTypeLikeLookupElement;
@@ -50,6 +47,7 @@ import consulo.language.editor.completion.lookup.LookupElement;
 import consulo.language.editor.completion.lookup.LookupElementBuilder;
 import consulo.language.icon.IconDescriptorUpdaters;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiNamedElement;
 import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.language.psi.stub.IdFilter;
 import consulo.language.psi.util.PsiTreeUtil;
@@ -61,11 +59,12 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
  * @see com.intellij.codeInsight.completion.JavaNoVariantsDelegator
- * @since 23.08.2015
+ * @since 2015-08-23
  */
 class CSharpNoVariantsDelegator
 {
@@ -139,7 +138,7 @@ class CSharpNoVariantsDelegator
 	}
 
 	@RequiredReadAction
-	private static void delegate(CompletionParameters parameters, final CompletionResultSet result, final InheritorsHolder inheritorsHolder)
+	private static void delegate(CompletionParameters parameters, CompletionResultSet result, InheritorsHolder inheritorsHolder)
 	{
 		if(parameters.getCompletionType() == CompletionType.BASIC)
 		{
@@ -160,27 +159,26 @@ class CSharpNoVariantsDelegator
 	}
 
 	@RequiredReadAction
-	public static void addTypesForUsing(final CompletionParameters parameters, final CompletionResultSet result, final InheritorsHolder inheritorsHolder)
-
+	public static void addTypesForUsing(CompletionParameters parameters, CompletionResultSet result, InheritorsHolder inheritorsHolder)
 	{
 		final PrefixMatcher matcher = result.getPrefixMatcher();
-		final CSharpReferenceExpression parent = (CSharpReferenceExpression) parameters.getPosition().getParent();
+		CSharpReferenceExpression parent = (CSharpReferenceExpression) parameters.getPosition().getParent();
 
-		final Project project = parent.getProject();
-		final GlobalSearchScope resolveScope = parent.getResolveScope();
+		Project project = parent.getProject();
+		GlobalSearchScope resolveScope = parent.getResolveScope();
 
-		final DotNetShortNameSearcher shortNameSearcher = DotNetShortNameSearcher.getInstance(project);
-		final IdFilter projectIdFilter = new GlobalSearchScopeFilter(resolveScope);
+		DotNetShortNameSearcher shortNameSearcher = DotNetShortNameSearcher.getInstance(project);
+		IdFilter projectIdFilter = new GlobalSearchScopeFilter(resolveScope);
 
-		final boolean insideUsing = PsiTreeUtil.getParentOfType(parent, CSharpUsingListChild.class) != null;
+		boolean insideUsing = PsiTreeUtil.getParentOfType(parent, CSharpUsingListChild.class) != null;
 
-		final Set<String> names = new HashSet<String>(1000);
-		shortNameSearcher.collectTypeNames(new Processor<>()
+		final Set<String> names = new HashSet<>(1000);
+		shortNameSearcher.collectTypeNames(new Predicate<>()
 		{
 			private int count = 0;
 
 			@Override
-			public boolean process(String key)
+			public boolean test(String key)
 			{
 				if(count++ % 512 == 0)
 				{
@@ -195,7 +193,7 @@ class CSharpNoVariantsDelegator
 			}
 		}, resolveScope, projectIdFilter);
 
-		final Set<DotNetTypeDeclaration> targets = new HashSet<DotNetTypeDeclaration>(names.size());
+		Set<DotNetTypeDeclaration> targets = new HashSet<>(names.size());
 		int i = 0;
 		for(String key : names)
 		{
@@ -250,7 +248,7 @@ class CSharpNoVariantsDelegator
 		DotNetGenericParameter[] genericParameters = someType.getGenericParameters();
 		if((genericCount = genericParameters.length) > 0)
 		{
-			presentationText += "<" + StringUtil.join(genericParameters, parameter -> parameter.getName(), ", ");
+			presentationText += "<" + StringUtil.join(genericParameters, PsiNamedElement::getName, ", ");
 			presentationText += ">";
 		}
 

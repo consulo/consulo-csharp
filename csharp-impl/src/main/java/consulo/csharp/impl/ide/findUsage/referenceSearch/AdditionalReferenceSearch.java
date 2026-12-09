@@ -13,11 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.findUsage.referenceSearch;
 
 import consulo.annotation.component.ExtensionImpl;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.impl.psi.source.resolve.util.CSharpResolveUtil;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiReference;
@@ -29,7 +27,7 @@ import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 27.10.14
+ * @since 2014-10-27
  */
 @ExtensionImpl
 public class AdditionalReferenceSearch extends QueryExecutorBase<PsiReference, ReferencesSearch.SearchParameters> implements ReferencesSearchQueryExecutor {

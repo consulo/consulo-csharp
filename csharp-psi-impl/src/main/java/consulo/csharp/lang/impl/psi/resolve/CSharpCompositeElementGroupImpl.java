@@ -13,10 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.resolve;
 
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.lang.psi.resolve.CSharpElementGroup;
 import consulo.language.impl.psi.LightElement;
@@ -31,112 +29,86 @@ import consulo.project.Project;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 07.10.14
+ * @since 2014-10-07
  */
-public class CSharpCompositeElementGroupImpl<T extends PsiElement> extends LightElement implements CSharpElementGroup<T>
-{
-	private final List<CSharpElementGroup<T>> myGroups;
+public class CSharpCompositeElementGroupImpl<T extends PsiElement> extends LightElement implements CSharpElementGroup<T> {
+    private final List<CSharpElementGroup<T>> myGroups;
 
-	public CSharpCompositeElementGroupImpl(Project project, List<CSharpElementGroup<T>> groups)
-	{
-		super(PsiManager.getInstance(project), CSharpLanguage.INSTANCE);
-		myGroups = groups;
-	}
+    public CSharpCompositeElementGroupImpl(Project project, List<CSharpElementGroup<T>> groups) {
+        super(PsiManager.getInstance(project), CSharpLanguage.INSTANCE);
+        myGroups = groups;
+    }
 
-	@Override
-	public String getName()
-	{
-		return myGroups.get(0).getName();
-	}
+    @Override
+    public String getName() {
+        return myGroups.get(0).getName();
+    }
 
-	@Override
-	public Object getKey()
-	{
-		return myGroups.get(0).getKey();
-	}
+    @Override
+    public Object getKey() {
+        return myGroups.get(0).getKey();
+    }
 
-	@Override
-	public PsiElement setName(String name) throws IncorrectOperationException
-	{
-		for(CSharpElementGroup<T> group : myGroups)
-		{
-			group.setName(name);
-		}
-		return this;
-	}
+    @Override
+    public PsiElement setName(String name) throws IncorrectOperationException {
+        for (CSharpElementGroup<T> group : myGroups) {
+            group.setName(name);
+        }
+        return this;
+    }
 
-	@Override
-	public String toString()
-	{
-		return "CSharpCompositeElementGroup: " + getName();
-	}
+    @Override
+    public String toString() {
+        return "CSharpCompositeElementGroup: " + getName();
+    }
 
-	@Override
-	public boolean canNavigate()
-	{
-		return true;
-	}
+    @Override
+    public boolean canNavigate() {
+        return true;
+    }
 
-	@Override
-	public void navigate(final boolean requestFocus)
-	{
-		process(new Processor<T>()
-		{
-			@Override
-			public boolean process(T t)
-			{
-				if(t instanceof Navigatable)
-				{
-					((Navigatable) t).navigate(requestFocus);
-					return false;
-				}
-				return true;
-			}
-		});
-	}
+    @Override
+    public void navigate(boolean requestFocus) {
+        process(t -> {
+            if (t instanceof Navigatable n) {
+                n.navigate(requestFocus);
+                return false;
+            }
+            return true;
+        });
+    }
 
-	@Override
-	public boolean processDeclarations(PsiScopeProcessor processor,
-			ResolveState state,
-			PsiElement lastParent,
-			PsiElement place)
-	{
-		for(CSharpElementGroup<T> element : myGroups)
-		{
-			if(!processor.execute(element, state))
-			{
-				return false;
-			}
-		}
-		return true;
-	}
+    @Override
+    public boolean processDeclarations(PsiScopeProcessor processor, ResolveState state, PsiElement lastParent, PsiElement place) {
+        for (CSharpElementGroup<T> element : myGroups) {
+            if (!processor.execute(element, state)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
+    @Override
+    @SuppressWarnings("unchecked")
+    public Collection<T> getElements() {
+        List list = new ArrayList<PsiElement>();
+        for (CSharpElementGroup<T> group : myGroups) {
+            list.addAll(group.getElements());
+        }
+        return list;
+    }
 
-	@Override
-	@SuppressWarnings("unchecked")
-	public Collection<T> getElements()
-	{
-		List list = new ArrayList<PsiElement>();
-		for(CSharpElementGroup<T> group : myGroups)
-		{
-			list.addAll(group.getElements());
-		}
-		return list;
-	}
-
-	@Override
-	public boolean process(Processor<? super T> processor)
-	{
-		for(CSharpElementGroup<T> group : myGroups)
-		{
-			if(!group.process(processor))
-			{
-				return false;
-			}
-		}
-		return true;
-	}
+    @Override
+    public boolean process(Predicate<? super T> processor) {
+        for (CSharpElementGroup<T> group : myGroups) {
+            if (!group.process(processor)) {
+                return false;
+            }
+        }
+        return true;
+    }
 }

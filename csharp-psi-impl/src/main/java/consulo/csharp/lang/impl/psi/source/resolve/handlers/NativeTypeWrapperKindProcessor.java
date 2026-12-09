@@ -13,11 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.handlers;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.impl.psi.msil.CSharpTransform;
 import consulo.csharp.lang.impl.psi.source.CSharpNativeTypeImplUtil;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveOptions;
@@ -27,37 +25,37 @@ import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
 import consulo.dotnet.psi.resolve.DotNetPsiSearcher;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.ResolveResult;
-
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 27.07.2015
+ * @since 2015-07-27
  */
-public class NativeTypeWrapperKindProcessor implements KindProcessor
-{
-	@RequiredReadAction
-	@Override
-	public void process(CSharpResolveOptions options,
-			DotNetGenericExtractor defaultExtractor,
-			@Nullable PsiElement forceQualifierElement,
-			Processor<ResolveResult> processor)
-	{
-		PsiElement element = options.getElement();
+public class NativeTypeWrapperKindProcessor implements KindProcessor {
+    @Override
+    @RequiredReadAction
+    public void process(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
+        PsiElement element = options.getElement();
 
-		PsiElement nativeElement = ((CSharpReferenceExpression) element).getReferenceElement();
-		assert nativeElement != null;
+        PsiElement nativeElement = ((CSharpReferenceExpression) element).getReferenceElement();
+        assert nativeElement != null;
 
-		String nativeRuntimeType = CSharpNativeTypeImplUtil.ourElementToQTypes.get(nativeElement.getNode().getElementType());
-		if(nativeRuntimeType == null)
-		{
-			return;
-		}
-		PsiElement psiElement = DotNetPsiSearcher.getInstance(element.getProject()).findType(nativeRuntimeType, element.getResolveScope(), CSharpTransform.INSTANCE);
-		if(psiElement == null)
-		{
-			return;
-		}
-		processor.process(new CSharpResolveResult(psiElement, true));
-	}
+        String nativeRuntimeType = CSharpNativeTypeImplUtil.ourElementToQTypes.get(nativeElement.getNode().getElementType());
+        if (nativeRuntimeType == null) {
+            return;
+        }
+        PsiElement psiElement = DotNetPsiSearcher.getInstance(element.getProject())
+            .findType(nativeRuntimeType, element.getResolveScope(), CSharpTransform.INSTANCE);
+        if (psiElement == null) {
+            return;
+        }
+        processor.test(new CSharpResolveResult(psiElement, true));
+    }
 }

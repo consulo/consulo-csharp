@@ -13,51 +13,46 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.resolve;
 
-import consulo.application.util.function.Processor;
-import consulo.language.psi.PsiElement;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.csharp.lang.psi.CSharpTypeDefStatement;
 import consulo.csharp.lang.psi.resolve.CSharpResolveContext;
+import consulo.language.psi.PsiElement;
 import consulo.util.dataholder.UserDataHolder;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 05.03.2016
+ * @since 2016-03-05
  */
-public class CSharpTypeDefResolveContext implements CSharpResolveContext
-{
-	private CSharpTypeDefStatement myStatement;
-	private String myName;
+public class CSharpTypeDefResolveContext implements CSharpResolveContext {
+    private CSharpTypeDefStatement myStatement;
+    private String myName;
 
-	public CSharpTypeDefResolveContext(CSharpTypeDefStatement statement)
-	{
-		myStatement = statement;
-		myName = myStatement.getName();
-	}
+    @RequiredReadAction
+    public CSharpTypeDefResolveContext(CSharpTypeDefStatement statement) {
+        myStatement = statement;
+        myName = myStatement.getName();
+    }
 
-	@RequiredReadAction
-	@Override
-	public boolean processElements(Processor<PsiElement> processor, boolean deep)
-	{
-		return processor.process(myStatement);
-	}
+    @Override
+    @RequiredReadAction
+    public boolean processElements(Predicate<PsiElement> processor, boolean deep) {
+        return processor.test(myStatement);
+    }
 
-	@RequiredReadAction
-	@Override
-	public Collection<PsiElement> findByName(String name, boolean deep, UserDataHolder holder)
-	{
-		return name.equals(myName) ? Collections.singletonList(myStatement) : Collections.emptyList();
-	}
+    @Override
+    @RequiredReadAction
+    public Collection<PsiElement> findByName(String name, boolean deep, UserDataHolder holder) {
+        return name.equals(myName) ? Collections.singletonList(myStatement) : Collections.emptyList();
+    }
 
-	@Override
-	public PsiElement getElement()
-	{
-		return myStatement;
-	}
+    @Override
+    public PsiElement getElement() {
+        return myStatement;
+    }
 }

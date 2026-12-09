@@ -13,12 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.handlers;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.application.progress.ProgressManager;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.impl.psi.source.CSharpUsingNamespaceStatementImpl;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveOptions;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveResult;
@@ -36,122 +34,99 @@ import consulo.language.psi.PsiElement;
 import consulo.language.psi.ResolveResult;
 import consulo.language.psi.resolve.ResolveState;
 import consulo.util.lang.StringUtil;
-
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 27.07.2015
+ * @since 2015-07-27
  */
-public class QualifiedNamespaceKindProcessor implements KindProcessor
-{
-	@RequiredReadAction
-	@Override
-	public void process(CSharpResolveOptions options,
-			DotNetGenericExtractor defaultExtractor,
-			@Nullable PsiElement forceQualifierElement,
-			final Processor<ResolveResult> processor)
-	{
-		PsiElement element = options.getElement();
+public class QualifiedNamespaceKindProcessor implements KindProcessor {
+    @RequiredReadAction
+    @Override
+    public void process(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
+        PsiElement element = options.getElement();
 
-		String qName = StringUtil.strip(element.getText(), CSharpReferenceExpression.DEFAULT_REF_FILTER);
-		// this is correct? we need always remove it? 
-		qName = StringUtil.trimStart(qName, CSharpUsingNamespaceStatementImpl.GLOBAL_PREFIX);
+        String qName = StringUtil.strip(element.getText(), CSharpReferenceExpression.DEFAULT_REF_FILTER);
+        // this is correct? we need always remove it?
+        qName = StringUtil.trimStart(qName, CSharpUsingNamespaceStatementImpl.GLOBAL_PREFIX);
 
-		DotNetNamespaceAsElement namespace = null;
+        DotNetNamespaceAsElement namespace = null;
 
-		PsiElement qualifier = options.getQualifier();
+        PsiElement qualifier = options.getQualifier();
 
-		PsiElement parent = element.getParent();
-		if(!options.isCompletion())
-		{
-			if(parent instanceof CSharpUsingNamespaceStatement)
-			{
-				DotNetNamespaceAsElement namespaceAsElement = ((CSharpUsingNamespaceStatement) parent).resolve();
-				if(namespaceAsElement != null)
-				{
-					processor.process(new CSharpResolveResult(namespaceAsElement));
-				}
-			}
-			else
-			{
-				namespace = DotNetPsiSearcher.getInstance(element.getProject()).findNamespace(qName, element.getResolveScope());
+        PsiElement parent = element.getParent();
+        if (!options.isCompletion()) {
+            if (parent instanceof CSharpUsingNamespaceStatement usingNsStmt) {
+                DotNetNamespaceAsElement namespaceAsElement = usingNsStmt.resolve();
+                if (namespaceAsElement != null) {
+                    processor.test(new CSharpResolveResult(namespaceAsElement));
+                }
+            }
+            else {
+                namespace = DotNetPsiSearcher.getInstance(element.getProject()).findNamespace(qName, element.getResolveScope());
 
-				if(namespace != null)
-				{
-					processor.process(new CSharpResolveResult(namespace));
-				}
-			}
-		}
-		else
-		{
-			processDefaultCompletion(processor, element, qualifier);
+                if (namespace != null) {
+                    processor.test(new CSharpResolveResult(namespace));
+                }
+            }
+        }
+        else {
+            processDefaultCompletion(processor, element, qualifier);
 
-			if(parent instanceof CSharpUsingNamespaceStatement)
-			{
-				PsiElement parentOfStatement = parent.getParent();
-				if(parentOfStatement instanceof CSharpNamespaceDeclaration)
-				{
-					DotNetReferenceExpression namespaceReference = ((CSharpNamespaceDeclaration) parentOfStatement).getNamespaceReference();
-					if(namespaceReference != null)
-					{
-						PsiElement resolvedElement = namespaceReference.resolve();
-						if(resolvedElement instanceof DotNetNamespaceAsElement)
-						{
-							processNamespaceChildren(processor, element, (DotNetNamespaceAsElement) resolvedElement);
-						}
-					}
-				}
-			}
-		}
-	}
+            if (parent instanceof CSharpUsingNamespaceStatement && parent.getParent() instanceof CSharpNamespaceDeclaration usingNsDecl) {
+                DotNetReferenceExpression namespaceReference = usingNsDecl.getNamespaceReference();
+                if (namespaceReference != null && namespaceReference.resolve() instanceof DotNetNamespaceAsElement nsAsElem) {
+                    processNamespaceChildren(processor, element, nsAsElem);
+                }
+            }
+        }
+    }
 
-	@RequiredReadAction
-	private void processDefaultCompletion(Processor<ResolveResult> processor, PsiElement element, PsiElement qualifier)
-	{
-		DotNetNamespaceAsElement namespace;
-		String qualifiedText = "";
-		if(qualifier != null)
-		{
-			qualifiedText = StringUtil.strip(qualifier.getText(), CSharpReferenceExpression.DEFAULT_REF_FILTER);
-		}
+    @RequiredReadAction
+    private void processDefaultCompletion(Predicate<ResolveResult> processor, PsiElement element, PsiElement qualifier) {
+        DotNetNamespaceAsElement namespace;
+        String qualifiedText = "";
+        if (qualifier != null) {
+            qualifiedText = StringUtil.strip(qualifier.getText(), CSharpReferenceExpression.DEFAULT_REF_FILTER);
+        }
 
-		namespace = DotNetPsiSearcher.getInstance(element.getProject()).findNamespace(qualifiedText, element.getResolveScope());
+        namespace = DotNetPsiSearcher.getInstance(element.getProject()).findNamespace(qualifiedText, element.getResolveScope());
 
-		if(namespace == null)
-		{
-			return;
-		}
+        if (namespace == null) {
+            return;
+        }
 
-		processNamespaceChildren(processor, element, namespace);
-	}
+        processNamespaceChildren(processor, element, namespace);
+    }
 
-	@RequiredReadAction
-	private void processNamespaceChildren(final Processor<ResolveResult> processor, PsiElement element, DotNetNamespaceAsElement namespace)
-	{
-		StubScopeProcessor scopeProcessor = new StubScopeProcessor()
-		{
-			@RequiredReadAction
-			@Override
-			public boolean execute(PsiElement element, ResolveState state)
-			{
-				ProgressManager.checkCanceled();
+    @RequiredReadAction
+    private void processNamespaceChildren(Predicate<ResolveResult> processor, PsiElement element, DotNetNamespaceAsElement namespace) {
+        StubScopeProcessor scopeProcessor = new StubScopeProcessor() {
+            @RequiredReadAction
+            @Override
+            public boolean execute(PsiElement element, ResolveState state) {
+                ProgressManager.checkCanceled();
 
-				if(element instanceof DotNetNamespaceAsElement)
-				{
-					if(StringUtil.equals(((DotNetNamespaceAsElement) element).getPresentableQName(), DotNetNamespaceStubUtil.ROOT_FOR_INDEXING))
-					{
-						return true;
-					}
-					processor.process(new CSharpResolveResult(element));
-				}
-				return true;
-			}
-		};
+                if (element instanceof DotNetNamespaceAsElement nsAsElem) {
+                    if (StringUtil.equals(nsAsElem.getPresentableQName(), DotNetNamespaceStubUtil.ROOT_FOR_INDEXING)) {
+                        return true;
+                    }
+                    processor.test(new CSharpResolveResult(element));
+                }
+                return true;
+            }
+        };
 
-		ResolveState state = ResolveState.initial();
-		state = state.put(BaseDotNetNamespaceAsElement.FILTER, DotNetNamespaceAsElement.ChildrenFilter.NONE);
-		state = state.put(BaseDotNetNamespaceAsElement.RESOLVE_SCOPE, element.getResolveScope());
-		namespace.processDeclarations(scopeProcessor, state, null, element);
-	}
+        ResolveState state = ResolveState.initial();
+        state = state.put(BaseDotNetNamespaceAsElement.FILTER, DotNetNamespaceAsElement.ChildrenFilter.NONE);
+        state = state.put(BaseDotNetNamespaceAsElement.RESOLVE_SCOPE, element.getResolveScope());
+        namespace.processDeclarations(scopeProcessor, state, null, element);
+    }
 }

@@ -13,130 +13,114 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.resolve;
 
-import java.util.Collection;
-
-import consulo.language.impl.psi.LightElement;
-import consulo.language.psi.resolve.PsiScopeProcessor;
-import consulo.language.util.IncorrectOperationException;
+import consulo.annotation.access.RequiredReadAction;
+import consulo.annotation.access.RequiredWriteAction;
 import consulo.application.progress.ProgressManager;
-import consulo.project.Project;
-import consulo.navigation.Navigatable;
-import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiManager;
-import consulo.language.psi.PsiNamedElement;
-import consulo.language.psi.resolve.ResolveState;
-import consulo.language.ast.IElementType;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.lang.impl.psi.source.resolve.type.CSharpOperatorNameHelper;
 import consulo.csharp.lang.psi.resolve.CSharpElementGroup;
+import consulo.language.ast.IElementType;
+import consulo.language.impl.psi.LightElement;
+import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiManager;
+import consulo.language.psi.PsiNamedElement;
+import consulo.language.psi.resolve.PsiScopeProcessor;
+import consulo.language.psi.resolve.ResolveState;
+import consulo.language.util.IncorrectOperationException;
+import consulo.navigation.Navigatable;
+import consulo.project.Project;
+
+import java.util.Collection;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 29.09.14
+ * @since 2014-09-29
  */
-public class CSharpElementGroupImpl<T extends PsiElement> extends LightElement implements CSharpElementGroup<T>
-{
-	private final Object myKey;
-	private final Collection<T> myElements;
+public class CSharpElementGroupImpl<T extends PsiElement> extends LightElement implements CSharpElementGroup<T> {
+    private final Object myKey;
+    private final Collection<T> myElements;
 
-	public CSharpElementGroupImpl(Project project, Object key, Collection<T> elements)
-	{
-		super(PsiManager.getInstance(project), CSharpLanguage.INSTANCE);
-		myKey = key;
-		myElements = elements;
-	}
+    public CSharpElementGroupImpl(Project project, Object key, Collection<T> elements) {
+        super(PsiManager.getInstance(project), CSharpLanguage.INSTANCE);
+        myKey = key;
+        myElements = elements;
+    }
 
-	@Override
-	public boolean processDeclarations(PsiScopeProcessor processor, ResolveState state, PsiElement lastParent, PsiElement place)
-	{
-		for(T element : myElements)
-		{
-			ProgressManager.checkCanceled();
+    @Override
+    public boolean processDeclarations(PsiScopeProcessor processor, ResolveState state, PsiElement lastParent, PsiElement place) {
+        for (T element : myElements) {
+            ProgressManager.checkCanceled();
 
-			if(!processor.execute(element, state))
-			{
-				return false;
-			}
-		}
-		return true;
-	}
+            if (!processor.execute(element, state)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
-	@Override
-	public String getName()
-	{
-		if(myKey instanceof IElementType)
-		{
-			return CSharpOperatorNameHelper.getOperatorName((IElementType) myKey);
-		}
-		return myKey.toString();
-	}
+    @Override
+    public String getName() {
+        if (myKey instanceof IElementType elemType) {
+            return CSharpOperatorNameHelper.getOperatorName(elemType);
+        }
+        return myKey.toString();
+    }
 
-	@Override
-	public PsiElement setName(String name) throws IncorrectOperationException
-	{
-		for(T element : myElements)
-		{
-			if(element instanceof PsiNamedElement)
-			{
-				((PsiNamedElement) element).setName(name);
-			}
-		}
-		return this;
-	}
+    @Override
+    @RequiredWriteAction
+    public PsiElement setName(String name) throws IncorrectOperationException {
+        for (T element : myElements) {
+            if (element instanceof PsiNamedElement namedElem) {
+                namedElem.setName(name);
+            }
+        }
+        return this;
+    }
 
-	@Override
-	public Collection<T> getElements()
-	{
-		return myElements;
-	}
+    @Override
+    public Collection<T> getElements() {
+        return myElements;
+    }
 
-	@Override
-	public boolean process(Processor<? super T> processor)
-	{
-		for(T element : myElements)
-		{
-			ProgressManager.checkCanceled();
+    @Override
+    public boolean process(Predicate<? super T> processor) {
+        for (T element : myElements) {
+            ProgressManager.checkCanceled();
 
-			if(!processor.process(element))
-			{
-				return false;
-			}
-		}
-		return true;
-	}
+            if (!processor.test(element)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
-	@Override
-	public boolean canNavigate()
-	{
-		return true;
-	}
+    @Override
+    @RequiredReadAction
+    public boolean canNavigate() {
+        return true;
+    }
 
-	@Override
-	public void navigate(boolean requestFocus)
-	{
-		for(PsiElement element : getElements())
-		{
-			if(element instanceof Navigatable)
-			{
-				((Navigatable) element).navigate(requestFocus);
-				break;
-			}
-		}
-	}
+    @Override
+    @RequiredReadAction
+    public void navigate(boolean requestFocus) {
+        for (PsiElement element : getElements()) {
+            if (element instanceof Navigatable n) {
+                n.navigate(requestFocus);
+                break;
+            }
+        }
+    }
 
-	@Override
-	public Object getKey()
-	{
-		return myKey;
-	}
+    @Override
+    public Object getKey() {
+        return myKey;
+    }
 
-	@Override
-	public String toString()
-	{
-		return "CSharpElementGroup: " + getName();
-	}
+    @Override
+    public String toString() {
+        return "CSharpElementGroup: " + getName();
+    }
 }

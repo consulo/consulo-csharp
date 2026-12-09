@@ -13,12 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.resolve;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.application.util.NotNullLazyValue;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.psi.CSharpMethodDeclaration;
 import consulo.csharp.lang.psi.CSharpUsingListChild;
 import consulo.csharp.lang.psi.CSharpUsingNamespaceStatement;
@@ -30,85 +28,73 @@ import consulo.dotnet.psi.resolve.DotNetTypeRef;
 import consulo.dotnet.psi.resolve.DotNetTypeResolveResult;
 import consulo.language.psi.PsiElement;
 import consulo.util.dataholder.UserDataHolder;
-
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 05.03.2016
+ * @since 2016-03-05
  */
-public class CSharpUsingNamespaceOrTypeResolveContext implements CSharpResolveContext
-{
-	private CSharpUsingListChild myUsingListChild;
+public class CSharpUsingNamespaceOrTypeResolveContext implements CSharpResolveContext {
+    private CSharpUsingListChild myUsingListChild;
 
-	private NotNullLazyValue<CSharpResolveContext> myContextValue = new NotNullLazyValue<>()
-	{
-		@Override
-		@RequiredReadAction
-		protected CSharpResolveContext compute()
-		{
-			PsiElement targetElement = null;
-			DotNetGenericExtractor extractor = DotNetGenericExtractor.EMPTY;
+    private NotNullLazyValue<CSharpResolveContext> myContextValue = new NotNullLazyValue<>() {
+        @Override
+        @RequiredReadAction
+        protected CSharpResolveContext compute() {
+            PsiElement targetElement = null;
+            DotNetGenericExtractor extractor = DotNetGenericExtractor.EMPTY;
 
-			if(myUsingListChild instanceof CSharpUsingNamespaceStatement)
-			{
-				targetElement = ((CSharpUsingNamespaceStatement) myUsingListChild).resolve();
-			}
-			else if(myUsingListChild instanceof CSharpUsingTypeStatement)
-			{
-				DotNetTypeRef typeRef = ((CSharpUsingTypeStatement) myUsingListChild).getTypeRef();
+            if (myUsingListChild instanceof CSharpUsingNamespaceStatement) {
+                targetElement = ((CSharpUsingNamespaceStatement) myUsingListChild).resolve();
+            }
+            else if (myUsingListChild instanceof CSharpUsingTypeStatement) {
+                DotNetTypeRef typeRef = ((CSharpUsingTypeStatement) myUsingListChild).getTypeRef();
 
-				DotNetTypeResolveResult typeResolveResult = typeRef.resolve();
-				targetElement = typeResolveResult.getElement();
-				extractor = typeResolveResult.getGenericExtractor();
-			}
-			if(targetElement == null)
-			{
-				return CSharpResolveContext.EMPTY;
-			}
-			return CSharpResolveContextUtil.createContext(extractor, myUsingListChild.getResolveScope(), targetElement);
-		}
-	};
+                DotNetTypeResolveResult typeResolveResult = typeRef.resolve();
+                targetElement = typeResolveResult.getElement();
+                extractor = typeResolveResult.getGenericExtractor();
+            }
+            if (targetElement == null) {
+                return CSharpResolveContext.EMPTY;
+            }
+            return CSharpResolveContextUtil.createContext(extractor, myUsingListChild.getResolveScope(), targetElement);
+        }
+    };
 
-	public CSharpUsingNamespaceOrTypeResolveContext(CSharpUsingListChild usingListChild)
-	{
-		myUsingListChild = usingListChild;
-	}
+    public CSharpUsingNamespaceOrTypeResolveContext(CSharpUsingListChild usingListChild) {
+        myUsingListChild = usingListChild;
+    }
 
-	@Override
-	public PsiElement getElement()
-	{
-		return myUsingListChild;
-	}
+    @Override
+    public PsiElement getElement() {
+        return myUsingListChild;
+    }
 
-	@RequiredReadAction
-	@Nullable
-	@Override
-	public CSharpElementGroup<CSharpMethodDeclaration> findExtensionMethodGroupByName(String name)
-	{
-		return myContextValue.getValue().findExtensionMethodGroupByName(name);
-	}
+    @RequiredReadAction
+    @Nullable
+    @Override
+    public CSharpElementGroup<CSharpMethodDeclaration> findExtensionMethodGroupByName(String name) {
+        return myContextValue.getValue().findExtensionMethodGroupByName(name);
+    }
 
-	@RequiredReadAction
-	@Override
-	public boolean processExtensionMethodGroups(Processor<CSharpMethodDeclaration> processor)
-	{
-		return myContextValue.getValue().processExtensionMethodGroups(processor);
-	}
+    @Override
+    @RequiredReadAction
+    public boolean processExtensionMethodGroups(Predicate<CSharpMethodDeclaration> processor) {
+        return myContextValue.getValue().processExtensionMethodGroups(processor);
+    }
 
-	@RequiredReadAction
-	@Override
-	public boolean processElements(Processor<PsiElement> processor, boolean deep)
-	{
-		return myContextValue.getValue().processElements(processor, deep);
-	}
+    @Override
+    @RequiredReadAction
+    public boolean processElements(Predicate<PsiElement> processor, boolean deep) {
+        return myContextValue.getValue().processElements(processor, deep);
+    }
 
-	@RequiredReadAction
-	@Override
-	public Collection<PsiElement> findByName(String name, boolean deep, UserDataHolder holder)
-	{
-		return myContextValue.getValue().findByName(name, deep, holder);
-	}
+    @Override
+    @RequiredReadAction
+    public Collection<PsiElement> findByName(String name, boolean deep, UserDataHolder holder) {
+        return myContextValue.getValue().findByName(name, deep, holder);
+    }
 }

@@ -13,12 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.handlers;
 
-import consulo.language.psi.PsiElement;
-import consulo.language.psi.util.PsiTreeUtil;
-import consulo.application.util.function.Processor;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.csharp.lang.impl.psi.partial.CSharpCompositeTypeDeclaration;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveOptions;
@@ -29,43 +25,42 @@ import consulo.dotnet.psi.DotNetGenericParameter;
 import consulo.dotnet.psi.DotNetTypeDeclaration;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
+import consulo.language.psi.PsiElement;
 import consulo.language.psi.ResolveResult;
-
+import consulo.language.psi.util.PsiTreeUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 27.07.2015
+ * @since 2015-07-27
  */
-public class ThisKindProcessor implements KindProcessor
-{
-	@RequiredReadAction
-	@Override
-	public void process(CSharpResolveOptions options,
-			DotNetGenericExtractor defaultExtractor,
-			@Nullable PsiElement forceQualifierElement,
-			Processor<ResolveResult> processor)
-	{
-		DotNetTypeDeclaration thisTypeDeclaration = PsiTreeUtil.getContextOfType(options.getElement(), DotNetTypeDeclaration.class);
-		if(thisTypeDeclaration != null)
-		{
-			thisTypeDeclaration = CSharpCompositeTypeDeclaration.selectCompositeOrSelfType(thisTypeDeclaration);
+public class ThisKindProcessor implements KindProcessor {
+    @Override
+    @RequiredReadAction
+    public void process(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
+        DotNetTypeDeclaration thisTypeDeclaration = PsiTreeUtil.getContextOfType(options.getElement(), DotNetTypeDeclaration.class);
+        if (thisTypeDeclaration != null) {
+            thisTypeDeclaration = CSharpCompositeTypeDeclaration.selectCompositeOrSelfType(thisTypeDeclaration);
 
-			DotNetGenericExtractor genericExtractor = DotNetGenericExtractor.EMPTY;
-			int genericParametersCount = thisTypeDeclaration.getGenericParametersCount();
-			if(genericParametersCount > 0)
-			{
-				Map<DotNetGenericParameter, DotNetTypeRef> map = new HashMap<>(genericParametersCount);
-				for(DotNetGenericParameter genericParameter : thisTypeDeclaration.getGenericParameters())
-				{
-					map.put(genericParameter, new CSharpTypeRefFromGenericParameter(genericParameter));
-				}
-				genericExtractor = CSharpGenericExtractor.create(map);
-			}
-			processor.process(new CSharpResolveResultWithExtractor(thisTypeDeclaration, genericExtractor));
-		}
-	}
+            DotNetGenericExtractor genericExtractor = DotNetGenericExtractor.EMPTY;
+            int genericParametersCount = thisTypeDeclaration.getGenericParametersCount();
+            if (genericParametersCount > 0) {
+                Map<DotNetGenericParameter, DotNetTypeRef> map = new HashMap<>(genericParametersCount);
+                for (DotNetGenericParameter genericParameter : thisTypeDeclaration.getGenericParameters()) {
+                    map.put(genericParameter, new CSharpTypeRefFromGenericParameter(genericParameter));
+                }
+                genericExtractor = CSharpGenericExtractor.create(map);
+            }
+            processor.test(new CSharpResolveResultWithExtractor(thisTypeDeclaration, genericExtractor));
+        }
+    }
 }

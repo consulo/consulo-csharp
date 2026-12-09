@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source;
 
 import consulo.annotation.access.RequiredReadAction;
@@ -21,15 +20,15 @@ import consulo.annotation.access.RequiredWriteAction;
 import consulo.application.progress.ProgressIndicatorProvider;
 import consulo.application.util.CachedValueProvider;
 import consulo.application.util.function.CommonProcessors;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.doc.psi.CSharpDocRoot;
 import consulo.csharp.lang.impl.ide.codeInspection.unusedUsing.UnusedUsingVisitor;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
+import consulo.csharp.lang.impl.psi.CSharpNativeIntegerUtil;
 import consulo.csharp.lang.impl.psi.CSharpNullableTypeUtil;
 import consulo.csharp.lang.impl.psi.CSharpTokenSets;
-import consulo.csharp.lang.impl.psi.resolve.AttributeByNameSelector;
-import consulo.csharp.lang.impl.psi.CSharpNativeIntegerUtil;
 import consulo.csharp.lang.impl.psi.msil.CSharpTransform;
+import consulo.csharp.lang.impl.psi.resolve.AttributeByNameSelector;
+import consulo.csharp.lang.impl.psi.source.injection.CSharpForInjectionFragmentHolder;
 import consulo.csharp.lang.impl.psi.source.resolve.*;
 import consulo.csharp.lang.impl.psi.source.resolve.extensionResolver.ExtensionResolveScopeProcessor;
 import consulo.csharp.lang.impl.psi.source.resolve.genericInference.GenericInferenceManager;
@@ -40,7 +39,6 @@ import consulo.csharp.lang.impl.psi.source.resolve.type.*;
 import consulo.csharp.lang.impl.psi.source.resolve.util.CSharpResolveUtil;
 import consulo.csharp.lang.impl.psi.source.using.AddUsingUtil;
 import consulo.csharp.lang.psi.*;
-import consulo.csharp.lang.impl.psi.source.injection.CSharpForInjectionFragmentHolder;
 import consulo.csharp.lang.psi.resolve.*;
 import consulo.document.util.TextRange;
 import consulo.dotnet.DotNetTypes;
@@ -58,23 +56,24 @@ import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.language.psi.util.LanguageCachedValueUtil;
 import consulo.language.psi.util.PsiTreeUtil;
 import consulo.util.collection.ArrayUtil;
-import consulo.util.lang.Comparing;
 import consulo.util.lang.Couple;
 import consulo.util.lang.ObjectUtil;
 import consulo.util.lang.SystemProperties;
-
 import org.jspecify.annotations.Nullable;
+
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import static consulo.csharp.lang.psi.CSharpReferenceExpression.ResolveToKind;
 
 /**
  * @author VISTALL
- * @since 17.06.14
+ * @since 2014-06-17
  */
 public class CSharpReferenceExpressionImplUtil {
     public static final boolean ourEnableCache = SystemProperties.getBooleanProperty("consulo.csharp.enable.ref.cache", true);
@@ -82,8 +81,8 @@ public class CSharpReferenceExpressionImplUtil {
     private static class OurResolver implements ResolveCache.PolyVariantResolver<CSharpReferenceExpressionEx> {
         public static final OurResolver INSTANCE = new OurResolver();
 
-        @RequiredReadAction
         @Override
+        @RequiredReadAction
         public ResolveResult[] resolve(CSharpReferenceExpressionEx ref, boolean resolveFromParent) {
             return ref.multiResolveImpl(ref.kind(), resolveFromParent);
         }
@@ -97,80 +96,51 @@ public class CSharpReferenceExpressionImplUtil {
         }
     }
 
-    public static final TokenSet ourReferenceElements = TokenSet.orSet(CSharpTokenSets.NATIVE_TYPES, TokenSet.create(CSharpTokens.THIS_KEYWORD, CSharpTokens.BASE_KEYWORD, CSharpTokens.IDENTIFIER,
-            CSharpSoftTokens.GLOBAL_KEYWORD));
+    public static final TokenSet ourReferenceElements = TokenSet.orSet(
+        CSharpTokenSets.NATIVE_TYPES,
+        TokenSet.create(CSharpTokens.THIS_KEYWORD, CSharpTokens.BASE_KEYWORD, CSharpTokens.IDENTIFIER, CSharpSoftTokens.GLOBAL_KEYWORD)
+    );
 
-    public static final TokenSet ourAccessTokens = TokenSet.create(CSharpTokens.ARROW, CSharpTokens.DOT, CSharpTokens.PLUS, CSharpTokens.COLONCOLON, CSharpTokens.NULLABE_CALL);
+    public static final TokenSet ourAccessTokens = TokenSet.create(
+        CSharpTokens.ARROW,
+        CSharpTokens.DOT,
+        CSharpTokens.PLUS,
+        CSharpTokens.COLONCOLON,
+        CSharpTokens.NULLABE_CALL
+    );
 
     private static final KindProcessor[] ourProcessors = new KindProcessor[ResolveToKind.VALUES.length];
 
     static {
         for (int i = 0; i < ResolveToKind.VALUES.length; i++) {
             ResolveToKind value = ResolveToKind.VALUES[i];
-            KindProcessor kindProcessor;
-            switch (value) {
-                case GENERIC_PARAMETER_FROM_PARENT:
-                    kindProcessor = new GenericFromParentKindProcessor();
-                    break;
-                case QUALIFIED_NAMESPACE:
-                case SOFT_QUALIFIED_NAMESPACE:
-                    kindProcessor = new QualifiedNamespaceKindProcessor();
-                    break;
-                case NATIVE_TYPE_WRAPPER:
-                    kindProcessor = new NativeTypeWrapperKindProcessor();
-                    break;
-                case METHOD:
-                case ARRAY_METHOD:
-                case CONSTRUCTOR:
-                case BASE_CONSTRUCTOR:
-                case THIS_CONSTRUCTOR:
-                    kindProcessor = new MethodLikeKindProcessor();
-                    break;
-                case TYPE_LIKE:
-                case NAMEOF:
-                    kindProcessor = new TypeLikeKindProcessor();
-                    break;
-                case ANY_MEMBER:
-                    kindProcessor = new AnyMemberKindProcessor();
-                    break;
-                case FIELD_OR_PROPERTY:
-                    kindProcessor = new FieldOrPropertyKindProcessor();
-                    break;
-                case PARAMETER:
-                    kindProcessor = new ParameterKindProcessor();
-                    break;
-                case THIS:
-                    kindProcessor = new ThisKindProcessor();
-                    break;
-                case BASE:
-                    kindProcessor = new BaseKindProcessor();
-                    break;
-                case ROOT_NAMESPACE:
-                    kindProcessor = new RootNamespaceKindProcessor();
-                    break;
-                case LABEL:
-                    kindProcessor = new LabelKindProcessor();
-                    break;
-                case PARAMETER_FROM_PARENT:
-                    kindProcessor = new ParameterFromParentKindProcessor();
-                    break;
-                case EXPRESSION_OR_TYPE_LIKE:
-                    kindProcessor = new ExpressionOrTypeLikeKindProcessor();
-                    break;
-                default:
-                    kindProcessor = new DummyKindProcessor(value);
-                    break;
-            }
+            KindProcessor kindProcessor = switch (value) {
+                case GENERIC_PARAMETER_FROM_PARENT -> new GenericFromParentKindProcessor();
+                case QUALIFIED_NAMESPACE, SOFT_QUALIFIED_NAMESPACE -> new QualifiedNamespaceKindProcessor();
+                case NATIVE_TYPE_WRAPPER -> new NativeTypeWrapperKindProcessor();
+                case METHOD, ARRAY_METHOD, CONSTRUCTOR, BASE_CONSTRUCTOR, THIS_CONSTRUCTOR -> new MethodLikeKindProcessor();
+                case TYPE_LIKE, NAMEOF -> new TypeLikeKindProcessor();
+                case ANY_MEMBER -> new AnyMemberKindProcessor();
+                case FIELD_OR_PROPERTY -> new FieldOrPropertyKindProcessor();
+                case PARAMETER -> new ParameterKindProcessor();
+                case THIS -> new ThisKindProcessor();
+                case BASE -> new BaseKindProcessor();
+                case ROOT_NAMESPACE -> new RootNamespaceKindProcessor();
+                case LABEL -> new LabelKindProcessor();
+                case PARAMETER_FROM_PARENT -> new ParameterFromParentKindProcessor();
+                case EXPRESSION_OR_TYPE_LIKE -> new ExpressionOrTypeLikeKindProcessor();
+                default -> new DummyKindProcessor(value);
+            };
             ourProcessors[i] = kindProcessor;
         }
     }
 
     @RequiredWriteAction
     public static PsiElement bindToElement(CSharpReferenceExpressionEx expression, PsiElement element) {
-        if (element instanceof CSharpTypeDeclaration) {
-            String parentQName = ((CSharpTypeDeclaration) element).getPresentableParentQName();
+        if (element instanceof CSharpTypeDeclaration typeDecl) {
+            String parentQName = typeDecl.getPresentableParentQName();
             if (parentQName == null) {
-                return element;
+                return typeDecl;
             }
 
             DotNetExpression qualifier = expression.getQualifier();
@@ -178,27 +148,27 @@ public class CSharpReferenceExpressionImplUtil {
                 if (qualifier instanceof CSharpReferenceExpression) {
                     DotNetExpression newQualifier = CSharpFileFactory.createExpression(expression.getProject(), qualifier, parentQName);
                     qualifier.replace(newQualifier);
-                    return element;
+                    return typeDecl;
                 }
 
                 // if expression is not reference?
-                return element;
+                return typeDecl;
             }
         }
 
         // it will CSharpNamespaceDeclaration (not DotNetNamespaceAsElement - since it can be not changed)
-        if (element instanceof CSharpNamespaceDeclaration) {
-            String qName = ((CSharpNamespaceDeclaration) element).getPresentableQName();
+        if (element instanceof CSharpNamespaceDeclaration nsDecl) {
+            String qName = nsDecl.getPresentableQName();
             PsiElement parent = expression.getParent();
 
             PsiElement resolvedElement = expression.resolve();
             // namespace is not resolved - replace it via current namespace
             if (resolvedElement == null) {
-                if (parent instanceof CSharpUsingNamespaceStatement) {
+                if (parent instanceof CSharpUsingNamespaceStatement usingNsStmt) {
                     // if new qualifier already in using list - do not change expr and provide duplicate using
-                    if (AddUsingUtil.isUsingListContainsNamespace((CSharpUsingListOwner) parent.getParent(), qName)) {
-                        parent.delete();
-                        return element;
+                    if (AddUsingUtil.isUsingListContainsNamespace((CSharpUsingListOwner) usingNsStmt.getParent(), qName)) {
+                        usingNsStmt.delete();
+                        return nsDecl;
                     }
                 }
 
@@ -229,7 +199,7 @@ public class CSharpReferenceExpressionImplUtil {
 
     @RequiredReadAction
     public static boolean isReferenceTo(PsiPolyVariantReference referenceExpression, PsiElement element) {
-        final ResolveResult firstValidResult = CSharpResolveUtil.findValidOrFirstMaybeResult(referenceExpression.multiResolve(false));
+        ResolveResult firstValidResult = CSharpResolveUtil.findValidOrFirstMaybeResult(referenceExpression.multiResolve(false));
         if (firstValidResult == null) {
             return false;
         }
@@ -237,7 +207,7 @@ public class CSharpReferenceExpressionImplUtil {
     }
 
     @RequiredReadAction
-    public static ResolveResult[] multiResolve(CSharpReferenceExpressionEx expression, final boolean incompleteCode, final boolean resolveFromParent) {
+    public static ResolveResult[] multiResolve(CSharpReferenceExpressionEx expression, boolean incompleteCode, boolean resolveFromParent) {
         if (!expression.isValid()) {
             return ResolveResult.EMPTY_ARRAY;
         }
@@ -248,7 +218,8 @@ public class CSharpReferenceExpressionImplUtil {
             resolveResults = resolver.resolve(expression, resolveFromParent);
         }
         else {
-            resolveResults = ResolveCache.getInstance(expression.getProject()).resolveWithCaching(expression, resolver, false, resolveFromParent);
+            resolveResults = ResolveCache.getInstance(expression.getProject())
+                .resolveWithCaching(expression, resolver, false, resolveFromParent);
         }
 
         if (incompleteCode) {
@@ -283,28 +254,21 @@ public class CSharpReferenceExpressionImplUtil {
 
     @RequiredReadAction
     private static boolean isReferenceTo(ResolveResult resolveResult, PsiElement element) {
-        PsiElement psiElement = resolveResult.getElement();
-        if (element instanceof DotNetNamespaceAsElement && psiElement instanceof DotNetNamespaceAsElement) {
-            if (Comparing.equal(((DotNetNamespaceAsElement) psiElement).getPresentableQName(), ((DotNetNamespaceAsElement) element).getPresentableQName())) {
-                return true;
-            }
-        }
-
-        if (element.getManager().areElementsEquivalent(element, psiElement)) {
+        PsiElement resolvedElem = resolveResult.getElement();
+        if (element instanceof DotNetNamespaceAsElement nsAsElem
+            && resolvedElem instanceof DotNetNamespaceAsElement resolvedNsAsElem
+            && Objects.equals(resolvedNsAsElem.getPresentableQName(), nsAsElem.getPresentableQName())) {
             return true;
         }
-        return false;
+
+        return element.getManager().areElementsEquivalent(element, resolvedElem);
     }
 
     public static boolean isConstructorKind(ResolveToKind kind) {
-        switch (kind) {
-            case CONSTRUCTOR:
-            case BASE_CONSTRUCTOR:
-            case THIS_CONSTRUCTOR:
-                return true;
-            default:
-                return false;
-        }
+        return switch (kind) {
+            case CONSTRUCTOR, BASE_CONSTRUCTOR, THIS_CONSTRUCTOR -> true;
+            default -> false;
+        };
     }
 
     @Nullable
@@ -345,7 +309,11 @@ public class CSharpReferenceExpressionImplUtil {
     }
 
     @RequiredReadAction
-    public static DotNetTypeRef toTypeRefWithoutCaching(CSharpReferenceExpressionEx referenceExpressionEx, ResolveToKind kind, boolean resolveFromParent) {
+    public static DotNetTypeRef toTypeRefWithoutCaching(
+        CSharpReferenceExpressionEx referenceExpressionEx,
+        ResolveToKind kind,
+        boolean resolveFromParent
+    ) {
         ResolveResult[] resolveResults = referenceExpressionEx.multiResolveImpl(kind, resolveFromParent);
         if (resolveResults.length == 0) {
             return DotNetTypeRef.ERROR_TYPE;
@@ -360,10 +328,10 @@ public class CSharpReferenceExpressionImplUtil {
 
     @RequiredReadAction
     public static int getTypeArgumentListSize(@Nullable PsiElement element) {
-        if (!(element instanceof CSharpReferenceExpression)) {
+        if (!(element instanceof CSharpReferenceExpression ref)) {
             return 0;
         }
-        DotNetTypeList typeArgumentList = ((CSharpReferenceExpression) element).getTypeArgumentList();
+        DotNetTypeList typeArgumentList = ref.getTypeArgumentList();
         if (typeArgumentList == null) {
             return 0;
         }
@@ -383,7 +351,10 @@ public class CSharpReferenceExpressionImplUtil {
 
     @RequiredReadAction
     public static ResolveToKind kind(CSharpReferenceExpression referenceExpression) {
-        return LanguageCachedValueUtil.getCachedValue(referenceExpression, () -> CachedValueProvider.Result.create(kindImpl(referenceExpression), PsiModificationTracker.MODIFICATION_COUNT));
+        return LanguageCachedValueUtil.getCachedValue(
+            referenceExpression,
+            () -> CachedValueProvider.Result.create(kindImpl(referenceExpression), PsiModificationTracker.MODIFICATION_COUNT)
+        );
     }
 
     @RequiredReadAction
@@ -393,7 +364,8 @@ public class CSharpReferenceExpressionImplUtil {
         }
         PsiElement tempElement = referenceExpression.getParent();
         if (tempElement instanceof CSharpGenericConstraintImpl) {
-            DotNetGenericParameterListOwner parameterListOwner = PsiTreeUtil.getParentOfType(referenceExpression, DotNetGenericParameterListOwner.class);
+            DotNetGenericParameterListOwner parameterListOwner =
+                PsiTreeUtil.getParentOfType(referenceExpression, DotNetGenericParameterListOwner.class);
             if (parameterListOwner == null) {
                 return ResolveToKind.ANY_MEMBER;
             }
@@ -430,8 +402,8 @@ public class CSharpReferenceExpressionImplUtil {
         else if (tempElement instanceof CSharpUsingNamespaceStatement) {
             return ResolveToKind.QUALIFIED_NAMESPACE;
         }
-        else if (tempElement instanceof CSharpConstructorSuperCallImpl) {
-            CSharpReferenceExpression expression = ((CSharpConstructorSuperCallImpl) tempElement).getExpression();
+        else if (tempElement instanceof CSharpConstructorSuperCallImpl constructorSuperCall) {
+            CSharpReferenceExpression expression = constructorSuperCall.getExpression();
             PsiElement referenceElement = expression.getReferenceElement();
             if (referenceElement == null) {
                 return ResolveToKind.CONSTRUCTOR;
@@ -448,13 +420,13 @@ public class CSharpReferenceExpressionImplUtil {
         else if (tempElement instanceof CSharpAttribute) {
             return ResolveToKind.CONSTRUCTOR;
         }
-        else if (tempElement instanceof CSharpNamedCallArgument) {
-            if (((CSharpNamedCallArgument) tempElement).getArgumentNameReference() == referenceExpression) {
+        else if (tempElement instanceof CSharpNamedCallArgument namedCallArg) {
+            if (namedCallArg.getArgumentNameReference() == referenceExpression) {
                 return ResolveToKind.PARAMETER;
             }
         }
-        else if (tempElement instanceof CSharpNamedFieldOrPropertySet) {
-            if (((CSharpFieldOrPropertySet) tempElement).getNameElement() == referenceExpression) {
+        else if (tempElement instanceof CSharpNamedFieldOrPropertySet namedFieldOrPropertySet) {
+            if (namedFieldOrPropertySet.getNameElement() == referenceExpression) {
                 return ResolveToKind.FIELD_OR_PROPERTY;
             }
         }
@@ -496,8 +468,8 @@ public class CSharpReferenceExpressionImplUtil {
         else if (tempElement instanceof CSharpGotoStatementImpl) {
             return ResolveToKind.LABEL;
         }
-        else if (tempElement instanceof CSharpForInjectionFragmentHolder) {
-            return ((CSharpForInjectionFragmentHolder) tempElement).getKind();
+        else if (tempElement instanceof CSharpForInjectionFragmentHolder fragmentHolder) {
+            return fragmentHolder.getKind();
         }
 
         tempElement = referenceExpression.getReferenceElement();
@@ -520,6 +492,7 @@ public class CSharpReferenceExpressionImplUtil {
     }
 
     @Nullable
+    @RequiredReadAction
     public static PsiElement resolveByTypeKind(DotNetReferenceExpression referenceExpression, boolean attributeSuffix) {
         assert referenceExpression instanceof CSharpReferenceExpressionEx;
         ResolveToKind kind = ResolveToKind.TYPE_LIKE;
@@ -534,22 +507,27 @@ public class CSharpReferenceExpressionImplUtil {
     }
 
     @RequiredReadAction
-    public static ResolveResult[] multiResolveImpl(ResolveToKind kind, final CSharpCallArgumentListOwner callArgumentListOwner, final CSharpQualifiedNonReference element, boolean resolveFromParent) {
+    public static ResolveResult[] multiResolveImpl(
+        ResolveToKind kind,
+        CSharpCallArgumentListOwner callArgumentListOwner,
+        CSharpQualifiedNonReference element,
+        boolean resolveFromParent
+    ) {
         ResolveResult[] resolveResults = buildSelectorAndMultiResolve(kind, callArgumentListOwner, element, resolveFromParent);
         if (resolveResults.length == 0 && element instanceof CSharpReferenceExpression referenceExpression) {
             resolveResults = resolveNativeInteger(kind, referenceExpression);
         }
-        if (element instanceof CSharpReferenceExpression) {
+        if (element instanceof CSharpReferenceExpression ref) {
             int typeArgumentListSize = getTypeArgumentListSize(element);
             if (typeArgumentListSize > 0) {
-                DotNetTypeRef[] typeArgumentListRefs = ((CSharpReferenceExpression) element).getTypeArgumentListRefs();
+                DotNetTypeRef[] typeArgumentListRefs = ref.getTypeArgumentListRefs();
 
                 for (int i = 0; i < resolveResults.length; i++) {
                     ResolveResult resolveResult = resolveResults[i];
 
                     PsiElement resolveResultElement = resolveResult.getElement();
                     if (resolveResultElement instanceof CSharpTypeDeclaration) {
-                        Map<DotNetGenericParameter, DotNetTypeRef> map = new HashMap<DotNetGenericParameter, DotNetTypeRef>();
+                        Map<DotNetGenericParameter, DotNetTypeRef> map = new HashMap<>();
                         DotNetGenericParameter[] genericParameters = ((CSharpTypeDeclaration) resolveResultElement).getGenericParameters();
                         for (int j = 0; j < typeArgumentListRefs.length; j++) {
                             DotNetTypeRef typeArgumentListRef = typeArgumentListRefs[j];
@@ -559,7 +537,8 @@ public class CSharpReferenceExpressionImplUtil {
                             }
                             map.put(genericParameter, typeArgumentListRef);
                         }
-                        resolveResults[i] = CSharpResolveResultWithExtractor.withExtractor(resolveResult, CSharpGenericExtractor.create(map));
+                        resolveResults[i] =
+                            CSharpResolveResultWithExtractor.withExtractor(resolveResult, CSharpGenericExtractor.create(map));
                     }
                 }
             }
@@ -573,7 +552,7 @@ public class CSharpReferenceExpressionImplUtil {
     @RequiredReadAction
     private static ResolveResult[] resolveNativeInteger(ResolveToKind kind, CSharpReferenceExpression expression) {
         if (kind != ResolveToKind.TYPE_LIKE && kind != ResolveToKind.EXPRESSION_OR_TYPE_LIKE && kind != ResolveToKind.ANY_MEMBER
-                || expression.getQualifier() != null || getTypeArgumentListSize(expression) > 0) {
+            || expression.getQualifier() != null || getTypeArgumentListSize(expression) > 0) {
             return ResolveResult.EMPTY_ARRAY;
         }
 
@@ -582,24 +561,29 @@ public class CSharpReferenceExpressionImplUtil {
             return ResolveResult.EMPTY_ARRAY;
         }
 
-        DotNetTypeDeclaration type = DotNetPsiSearcher.getInstance(expression.getProject()).findType(vmQName, expression.getResolveScope(), CSharpTransform.INSTANCE);
+        DotNetTypeDeclaration type = DotNetPsiSearcher.getInstance(expression.getProject())
+            .findType(vmQName, expression.getResolveScope(), CSharpTransform.INSTANCE);
         return type == null ? ResolveResult.EMPTY_ARRAY : new ResolveResult[]{new CSharpResolveResult(type)};
     }
 
     @RequiredReadAction
-    public static ResolveResult[] buildSelectorAndMultiResolve(ResolveToKind kind,
-                                                               @Nullable final CSharpCallArgumentListOwner callArgumentListOwner,
-                                                               final CSharpQualifiedNonReference element,
-                                                               boolean resolveFromParent) {
+    public static ResolveResult[] buildSelectorAndMultiResolve(
+        ResolveToKind kind,
+        @Nullable CSharpCallArgumentListOwner callArgumentListOwner,
+        CSharpQualifiedNonReference element,
+        boolean resolveFromParent
+    ) {
         return buildSelectorAndMultiResolve(kind, callArgumentListOwner, element, null, resolveFromParent);
     }
 
     @RequiredReadAction
-    public static ResolveResult[] buildSelectorAndMultiResolve(ResolveToKind kind,
-                                                               @Nullable final CSharpCallArgumentListOwner callArgumentListOwner,
-                                                               final CSharpQualifiedNonReference element,
-                                                               @Nullable final PsiElement forceQualifierElement,
-                                                               boolean resolveFromParent) {
+    public static ResolveResult[] buildSelectorAndMultiResolve(
+        ResolveToKind kind,
+        @Nullable CSharpCallArgumentListOwner callArgumentListOwner,
+        CSharpQualifiedNonReference element,
+        @Nullable PsiElement forceQualifierElement,
+        boolean resolveFromParent
+    ) {
         CSharpResolveSelector selector = StaticResolveSelectors.NONE;
         switch (kind) {
             case NATIVE_TYPE_WRAPPER:
@@ -639,27 +623,39 @@ public class CSharpReferenceExpressionImplUtil {
                 break;
         }
 
-        CommonProcessors.CollectProcessor<ResolveResult> processor = new CommonProcessors.CollectProcessor<ResolveResult>();
-        collectResults(new CSharpResolveOptions(kind, selector, element, callArgumentListOwner, false, resolveFromParent), DotNetGenericExtractor.EMPTY, forceQualifierElement, processor);
+        CommonProcessors.CollectProcessor<ResolveResult> processor = new CommonProcessors.CollectProcessor<>();
+        collectResults(
+            new CSharpResolveOptions(kind, selector, element, callArgumentListOwner, false, resolveFromParent),
+            DotNetGenericExtractor.EMPTY,
+            forceQualifierElement,
+            processor
+        );
         // no attribute class - [NotAttr] binds to a type which is not one, CS0616
         if (processor.getResults().isEmpty() && selector instanceof AttributeByNameSelector) {
             selector = new AttributeByNameSelector(element.getReferenceNameWithAt(), true);
-            collectResults(new CSharpResolveOptions(kind, selector, element, callArgumentListOwner, false, resolveFromParent), DotNetGenericExtractor.EMPTY, forceQualifierElement, processor);
+            collectResults(
+                new CSharpResolveOptions(kind, selector, element, callArgumentListOwner, false, resolveFromParent),
+                DotNetGenericExtractor.EMPTY,
+                forceQualifierElement,
+                processor
+            );
         }
         return processor.toArray(ResolveResult.ARRAY_FACTORY);
     }
 
     @RequiredReadAction
-    public static void collectResults(CSharpResolveOptions options, Processor<ResolveResult> processor) {
+    public static void collectResults(CSharpResolveOptions options, Predicate<ResolveResult> processor) {
         collectResults(options, DotNetGenericExtractor.EMPTY, null, processor);
     }
 
     @RequiredReadAction
-    public static void collectResults(CSharpResolveOptions options,
-                                      DotNetGenericExtractor defaultExtractor,
-                                      @Nullable PsiElement forceQualifierElement,
-                                      final Processor<ResolveResult> processor) {
-        final ResolveToKind kind = options.getKind();
+    public static void collectResults(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
+        ResolveToKind kind = options.getKind();
 
         KindProcessor kindProcessor = ourProcessors[kind.ordinal()];
 
@@ -672,23 +668,37 @@ public class CSharpReferenceExpressionImplUtil {
             return ResolveResult.EMPTY_ARRAY;
         }
 
-        ParametrizedValue parametrizedValue = LanguageCachedValueUtil.getCachedValue(expression, () -> CachedValueProvider.Result.create(new ParametrizedValue(), PsiModificationTracker.MODIFICATION_COUNT));
+        ParametrizedValue parametrizedValue = LanguageCachedValueUtil.getCachedValue(
+            expression,
+            () -> CachedValueProvider.Result.create(new ParametrizedValue(), PsiModificationTracker.MODIFICATION_COUNT)
+        );
 
         return parametrizedValue.get(qualifierElement, element -> tryResolveFromQualifierImpl(expression, element));
     }
 
     @RequiredReadAction
-    private static ResolveResult[] tryResolveFromQualifierImpl(CSharpReferenceExpressionEx referenceExpressionEx, PsiElement qualifierElement) {
+    private static ResolveResult[] tryResolveFromQualifierImpl(
+        CSharpReferenceExpressionEx referenceExpressionEx,
+        PsiElement qualifierElement
+    ) {
         ResolveToKind kind = referenceExpressionEx.kind();
         // from the parent - a method group picks its method by the delegate it converts to
-        return buildSelectorAndMultiResolve(kind, findCallArgumentListOwner(kind, referenceExpressionEx), referenceExpressionEx, qualifierElement, true);
+        return buildSelectorAndMultiResolve(
+            kind,
+            findCallArgumentListOwner(kind, referenceExpressionEx),
+            referenceExpressionEx,
+            qualifierElement,
+            true
+        );
     }
 
     @RequiredReadAction
-    public static void processAnyMember(CSharpResolveOptions options,
-                                        DotNetGenericExtractor defaultExtractor,
-                                        @Nullable PsiElement forceQualifierElement,
-                                        @RequiredReadAction Processor<ResolveResult> processor) {
+    public static void processAnyMember(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        @RequiredReadAction Predicate<ResolveResult> processor
+    ) {
         PsiElement qualifier = options.getQualifier();
         PsiElement element = options.getElement();
         ResolveToKind kind = options.getKind();
@@ -758,13 +768,16 @@ public class CSharpReferenceExpressionImplUtil {
         if (forceQualifierElement == null && qualifier instanceof DotNetExpression) {
             qualifierTypeRef = ((DotNetExpression) qualifier).toTypeRef(false);
             if (qualifierTypeRef == DotNetTypeRef.UNKNOWN_TYPE) {
-                processor.process(CSharpUndefinedResolveResult.INSTANCE);
+                processor.test(CSharpUndefinedResolveResult.INSTANCE);
                 return;
             }
 
             // try to remap data if parent is wrong, for example resolve to type, but actual it's a field
             if (options.isCompletion() && qualifierTypeRef == DotNetTypeRef.ERROR_TYPE && qualifier instanceof CSharpReferenceExpressionEx) {
-                ResolveResult[] resolveResults = ((CSharpReferenceExpressionEx) qualifier).multiResolveImpl(ResolveToKind.ANY_MEMBER, false);
+                ResolveResult[] resolveResults = ((CSharpReferenceExpressionEx) qualifier).multiResolveImpl(
+                    ResolveToKind.ANY_MEMBER,
+                    false
+                );
                 for (ResolveResult resolveResult : resolveResults) {
                     PsiElement el = resolveResult.getElement();
                     if (el instanceof CSharpLocalVariable) {
@@ -783,12 +796,12 @@ public class CSharpReferenceExpressionImplUtil {
                 }
             }
 
-            if (element instanceof CSharpReferenceExpression) {
-                CSharpReferenceExpression.AccessType memberAccessType = ((CSharpReferenceExpression) element).getMemberAccessType();
+            if (element instanceof CSharpReferenceExpression ref) {
+                CSharpReferenceExpression.AccessType memberAccessType = ref.getMemberAccessType();
                 switch (memberAccessType) {
                     case ARROW:
-                        if (qualifierTypeRef instanceof DotNetPointerTypeRef) {
-                            qualifierTypeRef = ((DotNetPointerTypeRef) qualifierTypeRef).getInnerTypeRef();
+                        if (qualifierTypeRef instanceof DotNetPointerTypeRef ptrTypeRef) {
+                            qualifierTypeRef = ptrTypeRef.getInnerTypeRef();
                         }
                         break;
                 }
@@ -828,15 +841,15 @@ public class CSharpReferenceExpressionImplUtil {
                 return;
             }
 
-            if ((kind == ResolveToKind.METHOD || kind == ResolveToKind.ANY_MEMBER) && element instanceof CSharpReferenceExpression) {
+            if ((kind == ResolveToKind.METHOD || kind == ResolveToKind.ANY_MEMBER) && element instanceof CSharpReferenceExpression ref) {
                 // walk for extensions
-                ExtensionResolveScopeProcessor extensionProcessor = new ExtensionResolveScopeProcessor(qualifierTypeRef, (CSharpReferenceExpression) element, completion, memberProcessor,
-                        callArgumentListOwner);
+                ExtensionResolveScopeProcessor extensionProcessor =
+                    new ExtensionResolveScopeProcessor(qualifierTypeRef, ref, completion, memberProcessor, callArgumentListOwner);
 
                 resolveState = resolveState.put(CSharpResolveUtil.EXTRACTOR, extractor);
-                resolveState = resolveState.put(CSharpResolveUtil.SELECTOR, new ExtensionMethodByNameSelector(((CSharpReferenceExpression) element).getReferenceName()));
+                resolveState = resolveState.put(CSharpResolveUtil.SELECTOR, new ExtensionMethodByNameSelector(ref.getReferenceName()));
 
-                Couple<PsiElement> resolveLayers = getResolveLayers(scopeElement, scopeElement != element);
+                Couple<PsiElement> resolveLayers = getResolveLayers(scopeElement, scopeElement != ref);
 
                 //PsiElement last = resolveLayers.getFirst();
                 PsiElement targetToWalkChildren = resolveLayers.getSecond();
@@ -848,17 +861,15 @@ public class CSharpReferenceExpressionImplUtil {
 
                 CSharpResolveUtil.walkUsing(extensionProcessor, targetToWalkChildren, null, resolveState);
 
-                if (element instanceof CSharpReferenceExpression) {
-                    if (DotNetTypeRefUtil.isVmQNameEqual(qualifierTypeRef, DotNetTypes.System.Nullable$1)) {
-                        extensionProcessor.unpackNullableTypeRef();
+                if (DotNetTypeRefUtil.isVmQNameEqual(qualifierTypeRef, DotNetTypes.System.Nullable$1)) {
+                    extensionProcessor.unpackNullableTypeRef();
 
-                        if (!CSharpResolveUtil.walkChildren(extensionProcessor, targetToWalkChildren, true, false, resolveState)) {
-                            consumeSorted(memberProcessor);
-                            return;
-                        }
-
-                        CSharpResolveUtil.walkUsing(extensionProcessor, targetToWalkChildren, null, resolveState);
+                    if (!CSharpResolveUtil.walkChildren(extensionProcessor, targetToWalkChildren, true, false, resolveState)) {
+                        consumeSorted(memberProcessor);
+                        return;
                     }
+
+                    CSharpResolveUtil.walkUsing(extensionProcessor, targetToWalkChildren, null, resolveState);
                 }
 
                 extensionProcessor.consumeAsMethodGroup();
@@ -876,7 +887,11 @@ public class CSharpReferenceExpressionImplUtil {
 
             // if resolving is any member, first we need process locals and then go to fields and other
             if (kind == ResolveToKind.ANY_MEMBER || kind == ResolveToKind.METHOD || kind == ResolveToKind.NAMEOF) {
-                SimpleNamedScopeProcessor localProcessor = new SimpleNamedScopeProcessor(memberProcessor, completion, ExecuteTarget.LOCAL_VARIABLE_OR_PARAMETER_OR_LOCAL_METHOD);
+                SimpleNamedScopeProcessor localProcessor = new SimpleNamedScopeProcessor(
+                    memberProcessor,
+                    completion,
+                    ExecuteTarget.LOCAL_VARIABLE_OR_PARAMETER_OR_LOCAL_METHOD
+                );
 
                 CSharpResolveUtil.treeWalkUp(localProcessor, target, element, last, resolveState);
             }
@@ -898,8 +913,8 @@ public class CSharpReferenceExpressionImplUtil {
     }
 
     private static void consumeSorted(StubScopeProcessor memberProcessor) {
-        if (memberProcessor instanceof SortedMemberResolveScopeProcessor) {
-            ((SortedMemberResolveScopeProcessor) memberProcessor).consumeAll();
+        if (memberProcessor instanceof SortedMemberResolveScopeProcessor sortedMemberResolveScopeProcessor) {
+            sortedMemberResolveScopeProcessor.consumeAll();
         }
     }
 
@@ -925,7 +940,7 @@ public class CSharpReferenceExpressionImplUtil {
     }
 
     @RequiredReadAction
-    public static StubScopeProcessor createMemberProcessor(CSharpResolveOptions options, Processor<ResolveResult> resultProcessor) {
+    public static StubScopeProcessor createMemberProcessor(CSharpResolveOptions options, Predicate<ResolveResult> resultProcessor) {
         ResolveToKind kind = options.getKind();
         PsiElement element = options.getElement();
         boolean completion = options.isCompletion();
@@ -935,11 +950,11 @@ public class CSharpReferenceExpressionImplUtil {
         switch (kind) {
             case TYPE_LIKE:
                 targets = new ExecuteTarget[]{
-                        ExecuteTarget.GENERIC_PARAMETER,
-                        ExecuteTarget.TYPE,
-                        ExecuteTarget.DELEGATE_METHOD,
-                        ExecuteTarget.NAMESPACE,
-                        ExecuteTarget.TYPE_DEF
+                    ExecuteTarget.GENERIC_PARAMETER,
+                    ExecuteTarget.TYPE,
+                    ExecuteTarget.DELEGATE_METHOD,
+                    ExecuteTarget.NAMESPACE,
+                    ExecuteTarget.TYPE_DEF
                 };
                 sorter = TypeLikeComparator.create(element);
                 break;
@@ -948,9 +963,9 @@ public class CSharpReferenceExpressionImplUtil {
                 break;
             case FIELD_OR_PROPERTY:
                 targets = new ExecuteTarget[]{
-                        ExecuteTarget.FIELD,
-                        ExecuteTarget.PROPERTY,
-                        ExecuteTarget.EVENT
+                    ExecuteTarget.FIELD,
+                    ExecuteTarget.PROPERTY,
+                    ExecuteTarget.EVENT
                 };
                 break;
             case ARRAY_METHOD:
@@ -958,18 +973,18 @@ public class CSharpReferenceExpressionImplUtil {
                 break;
             case METHOD:
                 targets = new ExecuteTarget[]{
-                        ExecuteTarget.ELEMENT_GROUP,
-                        ExecuteTarget.FIELD,
-                        ExecuteTarget.PROPERTY,
-                        ExecuteTarget.EVENT,
-                        ExecuteTarget.LOCAL_VARIABLE_OR_PARAMETER_OR_LOCAL_METHOD
+                    ExecuteTarget.ELEMENT_GROUP,
+                    ExecuteTarget.FIELD,
+                    ExecuteTarget.PROPERTY,
+                    ExecuteTarget.EVENT,
+                    ExecuteTarget.LOCAL_VARIABLE_OR_PARAMETER_OR_LOCAL_METHOD
                 };
                 break;
             case CONSTRUCTOR:
             case THIS_CONSTRUCTOR:
             case BASE_CONSTRUCTOR:
                 targets = new ExecuteTarget[]{
-                        ExecuteTarget.ELEMENT_GROUP
+                    ExecuteTarget.ELEMENT_GROUP
                 };
                 break;
             case NAMEOF:
@@ -977,9 +992,9 @@ public class CSharpReferenceExpressionImplUtil {
                 break;
             default:
                 targets = new ExecuteTarget[]{
-                        ExecuteTarget.MEMBER,
-                        ExecuteTarget.TYPE_DEF,
-                        ExecuteTarget.ELEMENT_GROUP
+                    ExecuteTarget.MEMBER,
+                    ExecuteTarget.TYPE_DEF,
+                    ExecuteTarget.ELEMENT_GROUP
                 };
                 sorter = StaticVsInstanceComparator.create(element);
                 if (completion) {
@@ -992,13 +1007,11 @@ public class CSharpReferenceExpressionImplUtil {
         if (options.isCompletion()) {
             return new CompletionResolveScopeProcessor(options, resultProcessor, targets);
         }
+        else if (sorter != null) {
+            return new SortedMemberResolveScopeProcessor(options, resultProcessor, sorter, targets);
+        }
         else {
-            if (sorter != null) {
-                return new SortedMemberResolveScopeProcessor(options, resultProcessor, sorter, targets);
-            }
-            else {
-                return new MemberResolveScopeProcessor(options, resultProcessor, targets);
-            }
+            return new MemberResolveScopeProcessor(options, resultProcessor, targets);
         }
     }
 
@@ -1006,7 +1019,7 @@ public class CSharpReferenceExpressionImplUtil {
      * @return a couple of PsiElements, the first is the last element for walk, the second is the stub member for walk
      */
     @RequiredReadAction
-    public static Couple<PsiElement> getResolveLayers(final PsiElement element, boolean strict) {
+    public static Couple<PsiElement> getResolveLayers(PsiElement element, boolean strict) {
         PsiElement last = null;
         PsiElement targetToWalkChildren = null;
 
@@ -1016,9 +1029,8 @@ public class CSharpReferenceExpressionImplUtil {
             ProgressIndicatorProvider.checkCanceled();
 
             if (temp instanceof DotNetType) {
-                PsiElement parent = temp.getParent();
-                if (parent instanceof CSharpTypeDefStatement) {
-                    targetToWalkChildren = last = parent.getParent();
+                if (temp.getParent() instanceof CSharpTypeDefStatement typeDef) {
+                    targetToWalkChildren = last = typeDef.getParent();
                     break;
                 }
 
@@ -1035,7 +1047,8 @@ public class CSharpReferenceExpressionImplUtil {
             }
             else if (temp instanceof DotNetParameter) {
                 // the receiver of a C# 14 extension block - extension<T>(List<T> list)
-                targetToWalkChildren = PsiTreeUtil.getParentOfType(temp, DotNetParameterListOwner.class, CSharpExtensionDeclarationImpl.class);
+                targetToWalkChildren =
+                    PsiTreeUtil.getParentOfType(temp, DotNetParameterListOwner.class, CSharpExtensionDeclarationImpl.class);
                 assert targetToWalkChildren != null;
                 last = targetToWalkChildren.getParent();
             }
@@ -1047,10 +1060,13 @@ public class CSharpReferenceExpressionImplUtil {
                 }
                 break;
             }
-            else if (temp instanceof CSharpMethodDeclaration && ((CSharpMethodDeclaration) temp).isLocal()) {
+            else if (temp instanceof CSharpMethodDeclaration methodDecl && methodDecl.isLocal()) {
                 // nothing - go up
             }
-            else if (temp instanceof DotNetFieldDeclaration || temp instanceof DotNetPropertyDeclaration || temp instanceof DotNetEventDeclaration || temp instanceof DotNetLikeMethodDeclaration) {
+            else if (temp instanceof DotNetFieldDeclaration
+                || temp instanceof DotNetPropertyDeclaration
+                || temp instanceof DotNetEventDeclaration
+                || temp instanceof DotNetLikeMethodDeclaration) {
                 last = temp.getParent();
                 targetToWalkChildren = temp.getParent();
                 break;
@@ -1066,7 +1082,8 @@ public class CSharpReferenceExpressionImplUtil {
                 break;
             }
             else if (temp instanceof CSharpForInjectionFragmentHolder) {
-                PsiLanguageInjectionHost.Place shreds = InjectedLanguageManager.getInstance(temp.getProject()).getShreds(temp.getContainingFile());
+                PsiLanguageInjectionHost.Place shreds = InjectedLanguageManager.getInstance(temp.getProject())
+                    .getShreds(temp.getContainingFile());
                 if (shreds != null) {
                     for (PsiLanguageInjectionHost.Shred shred : shreds) {
                         temp = shred.getHost();
@@ -1074,8 +1091,8 @@ public class CSharpReferenceExpressionImplUtil {
                     }
                 }
             }
-            else if (temp instanceof CSharpCodeFragment) {
-                temp = ((CSharpCodeFragment) temp).getScopeElement();
+            else if (temp instanceof CSharpCodeFragment codeFragment) {
+                temp = codeFragment.getScopeElement();
                 continue;
             }
             temp = temp.getParent();
@@ -1122,7 +1139,11 @@ public class CSharpReferenceExpressionImplUtil {
     }
 
     @RequiredReadAction
-    public static DotNetTypeRef toTypeRef(GlobalSearchScope resolveScope, @Nullable PsiElement resolvedElement, DotNetGenericExtractor extractor) {
+    public static DotNetTypeRef toTypeRef(
+        GlobalSearchScope resolveScope,
+        @Nullable PsiElement resolvedElement,
+        DotNetGenericExtractor extractor
+    ) {
         if (resolvedElement instanceof DotNetNamespaceAsElement) {
             return new CSharpTypeRefFromNamespace((DotNetNamespaceAsElement) resolvedElement, resolveScope);
         }

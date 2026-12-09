@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.actions.generate;
 
 import consulo.annotation.access.RequiredReadAction;
@@ -21,7 +20,6 @@ import consulo.application.ApplicationPropertiesComponent;
 import consulo.application.Result;
 import consulo.application.progress.ProgressIndicator;
 import consulo.application.progress.Task;
-import consulo.application.util.function.Processor;
 import consulo.application.util.query.Query;
 import consulo.codeEditor.Editor;
 import consulo.component.util.Iconable;
@@ -45,7 +43,6 @@ import consulo.ui.annotation.RequiredUIAccess;
 import consulo.ui.ex.awt.ChooseElementsDialog;
 import consulo.ui.image.Image;
 import consulo.util.lang.StringUtil;
-
 import org.jspecify.annotations.Nullable;
 
 import javax.swing.*;
@@ -161,17 +158,12 @@ public class GeneratePropertyHandler implements CodeInsightActionHandler
 
 								final String propertyName = getPropertyName(project, fieldDeclaration.hasModifier(DotNetModifier.STATIC), fieldDeclaration.getName());
 								Query<PsiReference> search = ReferencesSearch.search(fieldDeclaration);
-								search.forEach(new Processor<PsiReference>()
-								{
-									@Override
-									public boolean process(PsiReference psiReference)
+								search.forEach(psiReference -> {
+									if (psiReference instanceof CSharpReferenceExpression)
 									{
-										if(psiReference instanceof CSharpReferenceExpression)
-										{
-											psiReference.handleElementRename(propertyName);
-										}
-										return true;
+										psiReference.handleElementRename(propertyName);
 									}
+									return true;
 								});
 							}
 						}

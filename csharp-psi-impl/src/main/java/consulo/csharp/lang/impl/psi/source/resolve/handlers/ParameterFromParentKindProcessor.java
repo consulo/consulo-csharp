@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.handlers;
 
 import consulo.annotation.access.RequiredReadAction;
@@ -24,39 +23,42 @@ import consulo.csharp.lang.impl.psi.source.resolve.SimpleNamedScopeProcessor;
 import consulo.csharp.lang.impl.psi.source.resolve.util.CSharpResolveUtil;
 import consulo.dotnet.psi.DotNetParameterListOwner;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
-import consulo.language.psi.ResolveResult;
-import consulo.application.util.function.Processor;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.ResolveResult;
 import consulo.language.psi.resolve.ResolveState;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Predicate;
+
 /**
  * @author VISTALL
- * @since 27.07.2015
+ * @since 2015-07-27
  */
-public class ParameterFromParentKindProcessor implements KindProcessor
-{
-	@RequiredReadAction
-	@Override
-	public void process(CSharpResolveOptions options,
-			DotNetGenericExtractor defaultExtractor,
-			@Nullable PsiElement forceQualifierElement,
-			Processor<ResolveResult> processor)
-	{
-		PsiElement element = options.getElement();
+public class ParameterFromParentKindProcessor implements KindProcessor {
+    @Override
+    @RequiredReadAction
+    public void process(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
+        PsiElement element = options.getElement();
 
-		DotNetParameterListOwner parameterListOwner = CSharpReferenceExpressionImplUtil.findParentOrNextIfDoc(element, DotNetParameterListOwner
-				.class);
-		if(parameterListOwner == null)
-		{
-			return;
-		}
+        DotNetParameterListOwner parameterListOwner =
+            CSharpReferenceExpressionImplUtil.findParentOrNextIfDoc(element, DotNetParameterListOwner.class);
+        if (parameterListOwner == null) {
+            return;
+        }
 
-		SimpleNamedScopeProcessor scopeProcessor = new SimpleNamedScopeProcessor(processor, options.isCompletion(),
-				ExecuteTarget.LOCAL_VARIABLE_OR_PARAMETER_OR_LOCAL_METHOD);
-		ResolveState state = ResolveState.initial();
-		state = state.put(CSharpResolveUtil.SELECTOR, options.getSelector());
+        SimpleNamedScopeProcessor scopeProcessor = new SimpleNamedScopeProcessor(
+            processor,
+            options.isCompletion(),
+            ExecuteTarget.LOCAL_VARIABLE_OR_PARAMETER_OR_LOCAL_METHOD
+        );
+        ResolveState state = ResolveState.initial();
+        state = state.put(CSharpResolveUtil.SELECTOR, options.getSelector());
 
-		parameterListOwner.processDeclarations(scopeProcessor, state, null, element);
-	}
+        parameterListOwner.processDeclarations(scopeProcessor, state, null, element);
+    }
 }

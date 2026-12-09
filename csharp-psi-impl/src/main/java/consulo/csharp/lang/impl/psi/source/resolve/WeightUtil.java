@@ -13,13 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.application.progress.ProgressManager;
 import consulo.application.util.RecursionManager;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.CSharpCastType;
 import consulo.csharp.lang.impl.psi.CSharpExpressionTreeUtil;
 import consulo.csharp.lang.impl.psi.CSharpTypeUtil;
@@ -44,10 +42,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 24.10.14
+ * @since 2014-10-24
  */
 public class WeightUtil {
     public static final int MAX_WEIGHT = Integer.MIN_VALUE;
@@ -55,7 +54,7 @@ public class WeightUtil {
     public static final Comparator<MethodResolveResult> ourComparator = (o1, o2) -> o2.getCalcResult().getWeight() - o1.getCalcResult().getWeight();
 
     @RequiredReadAction
-    public static void sortAndProcess(List<MethodResolveResult> list, Processor<ResolveResult> processor, PsiElement place) {
+    public static void sortAndProcess(List<MethodResolveResult> list, Predicate<ResolveResult> processor, PsiElement place) {
         if (list.isEmpty()) {
             return;
         }
@@ -69,7 +68,7 @@ public class WeightUtil {
 
             methodResolveResult.setAssignable(place);
 
-            if (!processor.process(methodResolveResult)) {
+            if (!processor.test(methodResolveResult)) {
                 return;
             }
         }

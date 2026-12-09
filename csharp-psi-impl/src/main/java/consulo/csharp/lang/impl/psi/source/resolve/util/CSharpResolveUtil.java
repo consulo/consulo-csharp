@@ -13,13 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.util;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.application.progress.ProgressIndicatorProvider;
 import consulo.application.progress.ProgressManager;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.impl.psi.DotNetTypes2;
 import consulo.csharp.lang.impl.psi.source.CSharpForeachStatementImpl;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveResult;
@@ -50,15 +48,15 @@ import consulo.util.collection.SmartList;
 import consulo.util.dataholder.Key;
 import consulo.util.dataholder.KeyWithDefaultValue;
 import consulo.util.lang.StringUtil;
-
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 17.12.13.
+ * @since 2013-12-17
  */
 public class CSharpResolveUtil
 {
@@ -72,16 +70,19 @@ public class CSharpResolveUtil
 	public static final Key<CSharpResolveSelector> SELECTOR = Key.create("resolve.selector");
 	public static final Key<Boolean> WALK_DEEP = Key.create("walk.deep");
 
+	@RequiredReadAction
 	public static boolean treeWalkUp(PsiScopeProcessor processor, PsiElement entrance, PsiElement sender, @Nullable PsiElement maxScope)
 	{
 		return treeWalkUp(processor, entrance, sender, maxScope, ResolveState.initial());
 	}
 
-	public static boolean treeWalkUp(final PsiScopeProcessor processor,
-			final PsiElement entrance,
-			final PsiElement sender,
-			@Nullable PsiElement maxScope,
-			final ResolveState state)
+	@RequiredReadAction
+	public static boolean treeWalkUp(
+		PsiScopeProcessor processor,
+		PsiElement entrance,
+		PsiElement sender,
+		@Nullable PsiElement maxScope,
+		ResolveState state)
 	{
 		if(!entrance.isValid())
 		{
@@ -132,7 +133,7 @@ public class CSharpResolveUtil
 	}
 
 	@RequiredReadAction
-	public static boolean walkUsing(final PsiScopeProcessor processor, final PsiElement entrance, @Nullable PsiElement maxScope, final ResolveState state)
+	public static boolean walkUsing(PsiScopeProcessor processor, PsiElement entrance, @Nullable PsiElement maxScope, ResolveState state)
 	{
 		if(!entrance.isValid())
 		{
@@ -236,11 +237,13 @@ public class CSharpResolveUtil
 		return maxScope;
 	}
 
-	public static boolean walkGenericParameterList(final PsiScopeProcessor processor,
-			Processor<ResolveResult> consumer,
-			final PsiElement entrance,
-			@Nullable PsiElement maxScope,
-			final ResolveState state)
+	@RequiredReadAction
+	public static boolean walkGenericParameterList(
+		PsiScopeProcessor processor,
+		Predicate<ResolveResult> consumer,
+		PsiElement entrance,
+		@Nullable PsiElement maxScope,
+		ResolveState state)
 	{
 		if(!ExecuteTargetUtil.canProcess(processor, ExecuteTarget.GENERIC_PARAMETER))
 		{
@@ -287,7 +290,7 @@ public class CSharpResolveUtil
 							}
 							if(((CSharpNamedResolveSelector) selector).isNameEqual(name))
 							{
-								consumer.process(new CSharpResolveResult(genericParameter));
+								consumer.test(new CSharpResolveResult(genericParameter));
 								return false;
 							}
 						}
@@ -296,7 +299,7 @@ public class CSharpResolveUtil
 					{
 						for(DotNetGenericParameter genericParameter : genericParameters)
 						{
-							consumer.process(new CSharpResolveResult(genericParameter));
+							consumer.test(new CSharpResolveResult(genericParameter));
 						}
 					}
 				}
@@ -319,7 +322,7 @@ public class CSharpResolveUtil
 	}
 
 	@RequiredReadAction
-	public static boolean walkChildren(final PsiScopeProcessor processor, final PsiElement entrance, boolean walkParent, boolean walkDeep, ResolveState state)
+	public static boolean walkChildren(PsiScopeProcessor processor, PsiElement entrance, boolean walkParent, boolean walkDeep, ResolveState state)
 	{
 		if(walkDeep)
 		{
@@ -431,7 +434,8 @@ public class CSharpResolveUtil
 		return namespace == null || walkChildren(processor, namespace, walkParent, walkDeep, state);
 	}
 
-	public static boolean walkForLabel(final PsiScopeProcessor processor, final PsiElement entrance, ResolveState state)
+	@RequiredReadAction
+	public static boolean walkForLabel(PsiScopeProcessor processor, PsiElement entrance, ResolveState state)
 	{
 		PsiElement[] children = entrance.getChildren();
 		for(PsiElement child : children)
@@ -509,12 +513,12 @@ public class CSharpResolveUtil
 	@SuppressWarnings("unchecked")
 	public static <T extends PsiElement> List<T> mergeGroupsToIterable(PsiElement[] elements)
 	{
-		List<T> list = new ArrayList<T>();
+		List<T> list = new ArrayList<>();
 		for(PsiElement element : elements)
 		{
-			if(element instanceof CSharpElementGroup)
+			if(element instanceof CSharpElementGroup elemGroup)
 			{
-				list.addAll(((CSharpElementGroup) element).getElements());
+				list.addAll(elemGroup.getElements());
 			}
 			else
 			{
@@ -527,12 +531,12 @@ public class CSharpResolveUtil
 	@SuppressWarnings("unchecked")
 	public static <T extends PsiElement> List<T> mergeGroupsToIterable(Iterable<PsiElement> elements)
 	{
-		List<T> list = new ArrayList<T>();
+		List<T> list = new ArrayList<>();
 		for(PsiElement element : elements)
 		{
-			if(element instanceof CSharpElementGroup)
+			if(element instanceof CSharpElementGroup elemGroup)
 			{
-				list.addAll(((CSharpElementGroup) element).getElements());
+				list.addAll(elemGroup.getElements());
 			}
 			else
 			{
@@ -579,7 +583,7 @@ public class CSharpResolveUtil
 
 	public static ResolveResult[] filterValidResults(ResolveResult[] resolveResults)
 	{
-		List<ResolveResult> filter = new SmartList<ResolveResult>();
+		List<ResolveResult> filter = new SmartList<>();
 		for(ResolveResult resolveResult : resolveResults)
 		{
 			if(resolveResult.isValidResult() && isAssignable(resolveResult))
@@ -592,9 +596,9 @@ public class CSharpResolveUtil
 
 	public static boolean isAssignable(ResolveResult resolveResult)
 	{
-		if(resolveResult instanceof CSharpResolveResult)
+		if(resolveResult instanceof CSharpResolveResult csResolveResult)
 		{
-			return ((CSharpResolveResult) resolveResult).isAssignable();
+			return csResolveResult.isAssignable();
 		}
 		return true;
 	}

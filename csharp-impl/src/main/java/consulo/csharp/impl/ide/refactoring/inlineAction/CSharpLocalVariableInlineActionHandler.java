@@ -13,11 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.refactoring.inlineAction;
 
+import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.application.util.function.Processor;
 import consulo.codeEditor.Editor;
 import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
@@ -25,12 +24,10 @@ import consulo.csharp.lang.impl.psi.source.CSharpForStatementImpl;
 import consulo.csharp.lang.impl.psi.source.CSharpLocalVariableUtil;
 import consulo.csharp.lang.psi.CSharpLocalVariable;
 import consulo.dotnet.psi.DotNetExpression;
-import consulo.dotnet.psi.DotNetVariable;
 import consulo.language.Language;
 import consulo.language.editor.WriteCommandAction;
 import consulo.language.editor.refactoring.inline.InlineActionHandler;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiReference;
 import consulo.language.psi.search.ReferencesSearch;
 import consulo.project.Project;
 
@@ -42,62 +39,51 @@ import java.util.List;
  * @since 12.06.14
  */
 @ExtensionImpl
-public class CSharpLocalVariableInlineActionHandler extends InlineActionHandler
-{
-	@Override
-	public boolean isEnabledForLanguage(Language l)
-	{
-		return l == CSharpLanguage.INSTANCE;
-	}
+public class CSharpLocalVariableInlineActionHandler extends InlineActionHandler {
+    @Override
+    public boolean isEnabledForLanguage(Language l) {
+        return l == CSharpLanguage.INSTANCE;
+    }
 
-	@Override
-	public boolean canInlineElement(PsiElement element)
-	{
-		if(element instanceof CSharpLocalVariable)
-		{
-			if(CSharpLocalVariableUtil.isForeachVariable((DotNetVariable) element) || element.getParent() instanceof CSharpForStatementImpl)
-			{
-				return false;
-			}
-			return ((CSharpLocalVariable) element).getInitializer() != null;
-		}
-		return false;
-	}
+    @Override
+    @RequiredReadAction
+    public boolean canInlineElement(PsiElement element) {
+        if (element instanceof CSharpLocalVariable locVar) {
+            if (CSharpLocalVariableUtil.isForeachVariable(locVar) || locVar.getParent() instanceof CSharpForStatementImpl) {
+                return false;
+            }
+            return locVar.getInitializer() != null;
+        }
+        return false;
+    }
 
-	@Override
-	public void inlineElement(final Project project, Editor editor, PsiElement element)
-	{
-		final CSharpLocalVariable variable = (CSharpLocalVariable) element;
-		final DotNetExpression initializer = variable.getInitializer();
-		assert initializer != null;
+    @Override
+    @RequiredReadAction
+    public void inlineElement(final Project project, Editor editor, PsiElement element) {
+        final CSharpLocalVariable variable = (CSharpLocalVariable) element;
+        final DotNetExpression initializer = variable.getInitializer();
+        assert initializer != null;
 
-		final List<PsiElement> elementsToReplace = new ArrayList<PsiElement>();
+        final List<PsiElement> elementsToReplace = new ArrayList<>();
 
-		ReferencesSearch.search(new ReferencesSearch.SearchParameters(variable, variable.getUseScope(), false)).forEach(new Processor<PsiReference>()
-		{
-			@Override
-			public boolean process(final PsiReference reference)
-			{
-				final PsiElement referenceElement = reference.getElement();
+        ReferencesSearch.search(new ReferencesSearch.SearchParameters(variable, variable.getUseScope(), false))
+            .forEach(reference -> {
+                PsiElement referenceElement = reference.getElement();
 
-				elementsToReplace.add(referenceElement);
-				return true;
-			}
-		});
+                elementsToReplace.add(referenceElement);
+                return true;
+            });
 
-		new WriteCommandAction.Simple<Object>(project, variable.getContainingFile())
-		{
-			@Override
-			protected void run() throws Throwable
-			{
-				for(PsiElement referenceElement : elementsToReplace)
-				{
-					DotNetExpression expression = CSharpFileFactory.createExpression(project, initializer.getText());
+        new WriteCommandAction.Simple<>(project, variable.getContainingFile()) {
+            @Override
+            protected void run() throws Throwable {
+                for (PsiElement referenceElement : elementsToReplace) {
+                    DotNetExpression expression = CSharpFileFactory.createExpression(project, initializer.getText());
 
-					referenceElement.replace(expression);
-				}
-				variable.delete();
-			}
-		}.execute();
-	}
+                    referenceElement.replace(expression);
+                }
+                variable.delete();
+            }
+        }.execute();
+    }
 }

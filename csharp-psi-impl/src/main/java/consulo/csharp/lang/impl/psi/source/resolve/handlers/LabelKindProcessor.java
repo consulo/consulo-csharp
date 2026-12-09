@@ -13,12 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.handlers;
 
-
 import consulo.annotation.access.RequiredReadAction;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.impl.psi.source.CSharpBlockStatementImpl;
 import consulo.csharp.lang.impl.psi.source.CSharpLabeledStatementImpl;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveOptions;
@@ -32,20 +29,24 @@ import consulo.language.psi.ResolveResult;
 import consulo.language.psi.resolve.ResolveState;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Predicate;
+
 /**
  * The labels a goto sees - of its block and the blocks around it, up to the method, lambda or local function
  * (C# spec 7.7.1: the scope of a label is the block declaring it, nested blocks included - not the ones in them)
  *
  * @author VISTALL
- * @since 27.07.2015
+ * @since 2015-07-27
  */
 public class LabelKindProcessor implements KindProcessor {
-    @RequiredReadAction
     @Override
-    public void process(CSharpResolveOptions options,
-                        DotNetGenericExtractor defaultExtractor,
-                        @Nullable PsiElement forceQualifierElement,
-                        Processor<ResolveResult> processor) {
+    @RequiredReadAction
+    public void process(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
         PsiElement element = options.getElement();
 
         SimpleNamedScopeProcessor scopeProcessor = new SimpleNamedScopeProcessor(processor, options.isCompletion(), ExecuteTarget.LABEL);
@@ -65,7 +66,8 @@ public class LabelKindProcessor implements KindProcessor {
     @RequiredReadAction
     private static boolean processLabels(SimpleNamedScopeProcessor processor, PsiElement parent, ResolveState state) {
         for (PsiElement child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
-            if (child instanceof CSharpLabeledStatementImpl label && (!processor.execute(label, state) || !processLabels(processor, label, state))) {
+            if (child instanceof CSharpLabeledStatementImpl label && (!processor.execute(label, state)
+                || !processLabels(processor, label, state))) {
                 return false;
             }
         }
