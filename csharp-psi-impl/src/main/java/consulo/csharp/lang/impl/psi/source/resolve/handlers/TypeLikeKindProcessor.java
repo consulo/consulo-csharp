@@ -13,11 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.handlers;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.impl.psi.source.CSharpReferenceExpressionImplUtil;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveOptions;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
@@ -25,19 +23,21 @@ import consulo.language.psi.PsiElement;
 import consulo.language.psi.ResolveResult;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Predicate;
+
 /**
  * @author VISTALL
- * @since 27.07.2015
+ * @since 2015-07-27
  */
-public class TypeLikeKindProcessor implements KindProcessor
-{
-	@RequiredReadAction
-	@Override
-	public void process(CSharpResolveOptions options,
-			DotNetGenericExtractor defaultExtractor,
-			@Nullable PsiElement forceQualifierElement,
-			Processor<ResolveResult> processor)
-	{
-		CSharpReferenceExpressionImplUtil.processAnyMember(options, defaultExtractor, forceQualifierElement, processor);
-	}
+public class TypeLikeKindProcessor implements KindProcessor {
+    @Override
+    @RequiredReadAction
+    public void process(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
+        CSharpReferenceExpressionImplUtil.processAnyMember(options, defaultExtractor, forceQualifierElement, processor);
+    }
 }

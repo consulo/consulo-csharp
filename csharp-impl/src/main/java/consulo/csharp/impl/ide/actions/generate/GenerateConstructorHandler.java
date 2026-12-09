@@ -13,11 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.actions.generate;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.application.util.function.Processor;
 import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.actions.generate.memberChoose.CSharpVariableChooseObject;
 import consulo.csharp.impl.ide.actions.generate.memberChoose.ConstructorChooseMember;
@@ -59,207 +57,193 @@ import consulo.util.lang.Pair;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 25.06.14
+ * @since 2014-06-25
  */
-public class GenerateConstructorHandler implements CodeInsightActionHandler
-{
-	@RequiredUIAccess
-	@Override
-	public void invoke(Project project, Editor editor, PsiFile file)
-	{
-		PsiDocumentManager.getInstance(project).commitAllDocuments();
+public class GenerateConstructorHandler implements CodeInsightActionHandler {
+    @Override
+    @RequiredUIAccess
+    public void invoke(Project project, Editor editor, PsiFile file) {
+        PsiDocumentManager.getInstance(project).commitAllDocuments();
 
-		final CSharpTypeDeclaration typeDeclaration = CSharpGenerateAction.findTypeDeclaration(editor, file);
-		if(typeDeclaration == null)
-		{
-			return;
-		}
+        CSharpTypeDeclaration typeDeclaration = CSharpGenerateAction.findTypeDeclaration(editor, file);
+        if (typeDeclaration == null) {
+            return;
+        }
 
-		Pair<DotNetTypeDeclaration, DotNetGenericExtractor> pair = CSharpTypeDeclarationImplUtil.resolveBaseType(typeDeclaration, typeDeclaration);
-		if(pair == null)
-		{
-			return;
-		}
-		final DotNetTypeDeclaration baseType = pair.getFirst();
+        Pair<DotNetTypeDeclaration, DotNetGenericExtractor> pair =
+            CSharpTypeDeclarationImplUtil.resolveBaseType(typeDeclaration, typeDeclaration);
+        if (pair == null) {
+            return;
+        }
 
-		if(!(baseType instanceof CSharpTypeDeclaration))
-		{
-			return;
-		}
+        if (!(pair.getFirst() instanceof CSharpTypeDeclaration baseTypeDecl)) {
+            return;
+        }
 
-		AsPsiElementProcessor psiElementProcessor = new AsPsiElementProcessor();
-		MemberResolveScopeProcessor memberResolveScopeProcessor = new MemberResolveScopeProcessor(CSharpResolveOptions.build().element(typeDeclaration), psiElementProcessor, new
-				ExecuteTarget[]{ExecuteTarget.ELEMENT_GROUP});
+        AsPsiElementProcessor psiElementProcessor = new AsPsiElementProcessor();
+        MemberResolveScopeProcessor memberResolveScopeProcessor = new MemberResolveScopeProcessor(
+            CSharpResolveOptions.build().element(typeDeclaration),
+            psiElementProcessor,
+            new ExecuteTarget[]{ExecuteTarget.ELEMENT_GROUP}
+        );
 
-		ResolveState resolveState = ResolveState.initial();
-		resolveState = resolveState.put(CSharpResolveUtil.SELECTOR, StaticResolveSelectors.CONSTRUCTOR_GROUP);
-		resolveState = resolveState.put(CSharpResolveUtil.EXTRACTOR, pair.getSecond());
+        ResolveState resolveState = ResolveState.initial();
+        resolveState = resolveState.put(CSharpResolveUtil.SELECTOR, StaticResolveSelectors.CONSTRUCTOR_GROUP);
+        resolveState = resolveState.put(CSharpResolveUtil.EXTRACTOR, pair.getSecond());
 
-		CSharpResolveUtil.walkChildren(memberResolveScopeProcessor, baseType, false, false, resolveState);
+        CSharpResolveUtil.walkChildren(memberResolveScopeProcessor, baseTypeDecl, false, false, resolveState);
 
-		List<ConstructorChooseMember> members = new ArrayList<>();
-		for(PsiElement psiElement : psiElementProcessor.getElements())
-		{
-			if(psiElement instanceof CSharpElementGroup)
-			{
-				for(PsiElement element : ((CSharpElementGroup<?>) psiElement).getElements())
-				{
-					members.add(new ConstructorChooseMember((DotNetConstructorDeclaration) element));
-				}
-			}
-		}
+        List<ConstructorChooseMember> members = new ArrayList<>();
+        for (PsiElement psiElement : psiElementProcessor.getElements()) {
+            if (psiElement instanceof CSharpElementGroup<?> elemGroup) {
+                for (PsiElement element : elemGroup.getElements()) {
+                    members.add(new ConstructorChooseMember((DotNetConstructorDeclaration) element));
+                }
+            }
+        }
 
-		final ConstructorChooseMember[] map = ContainerUtil.toArray(members, ConstructorChooseMember.ARRAY_FACTORY);
+        ConstructorChooseMember[] map = ContainerUtil.toArray(members, ConstructorChooseMember.ARRAY_FACTORY);
 
-		if(map.length == 1)
-		{
-			generateConstructor(typeDeclaration, editor, file, map[0]);
-		}
-		else
-		{
-			MemberChooserBuilder<ConstructorChooseMember> builder = MemberChooserBuilder.create(map);
-			builder.withTitle(LocalizeValue.localizeTODO("Choose Constructor"));
-			builder.withMultipleSelection();
+        if (map.length == 1) {
+            generateConstructor(typeDeclaration, editor, file, map[0]);
+        }
+        else {
+            MemberChooserBuilder<ConstructorChooseMember> builder = MemberChooserBuilder.create(map);
+            builder.withTitle(LocalizeValue.localizeTODO("Choose Constructor"));
+            builder.withMultipleSelection();
 
-			builder.showAsync(project, dataHolder ->
-			{
-				List<ClassMember> selectedElements = dataHolder.getUserData(ClassMember.KEY_OF_LIST);
+            builder.showAsync(project, dataHolder -> {
+                List<ClassMember> selectedElements = dataHolder.getUserData(ClassMember.KEY_OF_LIST);
 
-				if(selectedElements.isEmpty())
-				{
-					return;
-				}
+                if (selectedElements.isEmpty()) {
+                    return;
+                }
 
-				for(ClassMember selectedElement : selectedElements)
-				{
-					generateConstructor(typeDeclaration, editor, file, (ConstructorChooseMember) selectedElement);
-				}
-			});
-		}
-	}
+                for (ClassMember selectedElement : selectedElements) {
+                    generateConstructor(typeDeclaration, editor, file, (ConstructorChooseMember) selectedElement);
+                }
+            });
+        }
+    }
 
-	@RequiredUIAccess
-	private static void generateConstructor(final CSharpTypeDeclaration typeDeclaration,
-											final Editor editor,
-											final PsiFile file,
-											ConstructorChooseMember chooseMember)
-	{
-		CSharpResolveContext context = CSharpResolveContextUtil.createContext(DotNetGenericExtractor.EMPTY, typeDeclaration.getResolveScope(), typeDeclaration);
-		final List<DotNetVariable> fieldOrProperties = new ArrayList<>();
-		context.processElements(new Processor<PsiElement>()
-		{
-			@Override
-			public boolean process(PsiElement psiElement)
-			{
-				if(psiElement instanceof CSharpElementGroup)
-				{
-					((CSharpElementGroup) psiElement).process(this);
-				}
+    @RequiredUIAccess
+    private static void generateConstructor(
+        CSharpTypeDeclaration typeDeclaration,
+        Editor editor,
+        PsiFile file,
+        ConstructorChooseMember chooseMember
+    ) {
+        CSharpResolveContext context = CSharpResolveContextUtil.createContext(
+            DotNetGenericExtractor.EMPTY,
+            typeDeclaration.getResolveScope(),
+            typeDeclaration
+        );
+        List<DotNetVariable> fieldOrProperties = new ArrayList<>();
+        context.processElements(
+            new Predicate<>() {
+                @Override
+                public boolean test(PsiElement psiElement) {
+                    if (psiElement instanceof CSharpElementGroup<?> elemGroup) {
+                        elemGroup.process(this);
+                    }
 
-				if(psiElement instanceof CSharpFieldDeclaration || psiElement instanceof CSharpPropertyDeclaration)
-				{
-					fieldOrProperties.add((DotNetVariable) psiElement);
-				}
-				return true;
-			}
-		}, false);
+                    if (psiElement instanceof CSharpFieldDeclaration || psiElement instanceof CSharpPropertyDeclaration) {
+                        fieldOrProperties.add((DotNetVariable) psiElement);
+                    }
+                    return true;
+                }
+            },
+            false
+        );
 
-		if(!fieldOrProperties.isEmpty())
-		{
-			List<CSharpVariableChooseObject> map = ContainerUtil.map(fieldOrProperties, CSharpVariableChooseObject::new);
-			MemberChooserBuilder<CSharpVariableChooseObject> builder = MemberChooserBuilder.create(ContainerUtil.toArray(map, CSharpVariableChooseObject.ARRAY_FACTORY));
-			builder.withTitle(LocalizeValue.localizeTODO("Choose Fields or Properties"));
-			builder.withMultipleSelection();
-			builder.withMultipleSelection();
+        if (!fieldOrProperties.isEmpty()) {
+            List<CSharpVariableChooseObject> map = ContainerUtil.map(fieldOrProperties, CSharpVariableChooseObject::new);
+            MemberChooserBuilder<CSharpVariableChooseObject> builder = MemberChooserBuilder.create(ContainerUtil.toArray(
+                map,
+                CSharpVariableChooseObject.ARRAY_FACTORY
+            ));
+            builder.withTitle(LocalizeValue.localizeTODO("Choose Fields or Properties"));
+            builder.withMultipleSelection();
 
-			builder.showAsync(file.getProject(), dataHolder ->
-			{
-				List<ClassMember> result = dataHolder.getUserData(ClassMember.KEY_OF_LIST);
+            builder.showAsync(file.getProject(), dataHolder -> {
+                List<ClassMember> result = dataHolder.getUserData(ClassMember.KEY_OF_LIST);
 
-				generateConstructorInner(typeDeclaration, editor, file, chooseMember, (List) result);
-			});
-		}
-		else
-		{
-			generateConstructorInner(typeDeclaration, editor, file, chooseMember, List.of());
-		}
+                generateConstructorInner(typeDeclaration, editor, file, chooseMember, (List) result);
+            });
+        }
+        else {
+            generateConstructorInner(typeDeclaration, editor, file, chooseMember, List.of());
+        }
 
-	}
+    }
 
-	@RequiredReadAction
-	private static void generateConstructorInner(final CSharpTypeDeclaration typeDeclaration,
-										  final Editor editor,
-										  final PsiFile file,
-										  ConstructorChooseMember chooseMember,
-										  List<CSharpVariableChooseObject> additionalParameters)
-	{
-		String text = chooseMember.getText(additionalParameters);
-		text = text.replace("$NAME$", typeDeclaration.getName());
+    @RequiredReadAction
+    private static void generateConstructorInner(
+        final CSharpTypeDeclaration typeDeclaration,
+        final Editor editor,
+        final PsiFile file,
+        ConstructorChooseMember chooseMember,
+        List<CSharpVariableChooseObject> additionalParameters
+    ) {
+        String text = chooseMember.getText(additionalParameters);
+        text = text.replace("$NAME$", typeDeclaration.getName());
 
-		final DotNetLikeMethodDeclaration method = CSharpFileFactory.createMethod(typeDeclaration.getProject(), text);
+        final DotNetLikeMethodDeclaration method = CSharpFileFactory.createMethod(typeDeclaration.getProject(), text);
 
-		final PsiElement elementAt = getTargetForInsert(file, editor);
+        final PsiElement elementAt = getTargetForInsert(file, editor);
 
-		ExpectedUsingInfo expectedUsingInfo = chooseMember.getExpectedUsingInfo();
-		for(CSharpVariableChooseObject object : additionalParameters)
-		{
-			expectedUsingInfo = ExpectedUsingInfo.merge(expectedUsingInfo, object.getExpectedUsingInfo());
-		}
+        ExpectedUsingInfo expectedUsingInfo = chooseMember.getExpectedUsingInfo();
+        for (CSharpVariableChooseObject object : additionalParameters) {
+            expectedUsingInfo = ExpectedUsingInfo.merge(expectedUsingInfo, object.getExpectedUsingInfo());
+        }
 
-		final ExpectedUsingInfo finalExpectedUsingInfo = expectedUsingInfo;
-		new WriteCommandAction.Simple<Object>(file.getProject(), file)
-		{
-			@Override
-			protected void run() throws Throwable
-			{
-				final PsiElement psiElement = typeDeclaration.addAfter(method, elementAt);
+        final ExpectedUsingInfo finalExpectedUsingInfo = expectedUsingInfo;
+        new WriteCommandAction.Simple<>(file.getProject(), file) {
+            @Override
+            protected void run() throws Throwable {
+                final PsiElement psiElement = typeDeclaration.addAfter(method, elementAt);
 
-				typeDeclaration.addAfter(PsiParserFacade.getInstance(file.getProject()).createWhiteSpaceFromText("\n"), psiElement);
+                typeDeclaration.addAfter(PsiParserFacade.getInstance(file.getProject()).createWhiteSpaceFromText("\n"), psiElement);
 
-				if(finalExpectedUsingInfo != null)
-				{
-					finalExpectedUsingInfo.insertUsingBefore(typeDeclaration);
-				}
+                if (finalExpectedUsingInfo != null) {
+                    finalExpectedUsingInfo.insertUsingBefore(typeDeclaration);
+                }
 
-				PsiDocumentManager.getInstance(getProject()).commitDocument(editor.getDocument());
+                PsiDocumentManager.getInstance(getProject()).commitDocument(editor.getDocument());
 
-				CodeStyleManager.getInstance(getProject()).reformat(psiElement);
-			}
-		}.execute();
-	}
+                CodeStyleManager.getInstance(getProject()).reformat(psiElement);
+            }
+        }.execute();
+    }
 
-	@RequiredReadAction
-	private static PsiElement getTargetForInsert(PsiFile file, Editor editor)
-	{
-		int offset = editor.getCaretModel().getOffset();
+    @RequiredReadAction
+    private static PsiElement getTargetForInsert(PsiFile file, Editor editor) {
+        int offset = editor.getCaretModel().getOffset();
 
-		PsiElement elementAt = file.findElementAt(offset);
-		assert elementAt != null;
+        PsiElement elementAt = file.findElementAt(offset);
+        assert elementAt != null;
 
-		CSharpTypeDeclaration declaration = CSharpGenerateAction.findTypeDeclaration(editor, file);
-		if(declaration == null)
-		{
-			return elementAt;
-		}
+        CSharpTypeDeclaration declaration = CSharpGenerateAction.findTypeDeclaration(editor, file);
+        if (declaration == null) {
+            return elementAt;
+        }
 
-		PsiElement leftBrace = declaration.getLeftBrace();
-		if(leftBrace == null)
-		{
-			return elementAt;
-		}
-		if(offset <= leftBrace.getTextOffset())
-		{
-			return leftBrace;
-		}
-		return elementAt;
-	}
+        PsiElement leftBrace = declaration.getLeftBrace();
+        if (leftBrace == null) {
+            return elementAt;
+        }
+        if (offset <= leftBrace.getTextOffset()) {
+            return leftBrace;
+        }
+        return elementAt;
+    }
 
-	@Override
-	public boolean startInWriteAction()
-	{
-		return false;
-	}
+    @Override
+    public boolean startInWriteAction() {
+        return false;
+    }
 }

@@ -13,11 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.impl.ide.navigation;
 
 import consulo.annotation.component.ExtensionImpl;
-import consulo.application.util.function.Processor;
 import consulo.content.scope.SearchScope;
 import consulo.csharp.lang.impl.psi.stub.index.CSharpIndexKeys;
 import consulo.dotnet.psi.DotNetEventDeclaration;
@@ -31,39 +29,71 @@ import consulo.language.psi.stub.StubIndex;
 import consulo.navigation.NavigationItem;
 import consulo.project.Project;
 import consulo.project.content.scope.ProjectAwareSearchScope;
-
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 21.12.13
+ * @since 2013-12-21
  */
 @ExtensionImpl
-public class CSharpSymbolNameContributor implements GotoSymbolContributor
-{
-	@Override
-	public void processNames(Processor<String> stringProcessor, SearchScope searchScope, @Nullable IdFilter idFilter)
-	{
-		StubIndex.getInstance().processAllKeys(CSharpIndexKeys.METHOD_INDEX, stringProcessor, (ProjectAwareSearchScope) searchScope, idFilter);
-		StubIndex.getInstance().processAllKeys(CSharpIndexKeys.EVENT_INDEX, stringProcessor, (ProjectAwareSearchScope) searchScope, idFilter);
-		StubIndex.getInstance().processAllKeys(CSharpIndexKeys.PROPERTY_INDEX, stringProcessor, (ProjectAwareSearchScope) searchScope, idFilter);
-		StubIndex.getInstance().processAllKeys(CSharpIndexKeys.FIELD_INDEX, stringProcessor, (ProjectAwareSearchScope) searchScope, idFilter);
-	}
+public class CSharpSymbolNameContributor implements GotoSymbolContributor {
+    @Override
+    public void processNames(Predicate<String> stringProcessor, SearchScope searchScope, @Nullable IdFilter idFilter) {
+        ProjectAwareSearchScope projectSearchScope = (ProjectAwareSearchScope) searchScope;
+        StubIndex.getInstance().processAllKeys(CSharpIndexKeys.METHOD_INDEX, stringProcessor, projectSearchScope, idFilter);
+        StubIndex.getInstance().processAllKeys(CSharpIndexKeys.EVENT_INDEX, stringProcessor, projectSearchScope, idFilter);
+        StubIndex.getInstance().processAllKeys(CSharpIndexKeys.PROPERTY_INDEX, stringProcessor, projectSearchScope, idFilter);
+        StubIndex.getInstance().processAllKeys(CSharpIndexKeys.FIELD_INDEX, stringProcessor, projectSearchScope, idFilter);
+    }
 
-	@Override
-	public void processElementsWithName(String name, Processor<NavigationItem> navigationItemProcessor, FindSymbolParameters findSymbolParameters)
-	{
-		Project project = findSymbolParameters.getProject();
-		IdFilter idFilter = findSymbolParameters.getIdFilter();
-		ProjectAwareSearchScope searchScope = findSymbolParameters.getSearchScope();
+    @Override
+    public void processElementsWithName(
+        String name,
+        Predicate<NavigationItem> navigationItemProcessor,
+        FindSymbolParameters findSymbolParameters
+    ) {
+        Project project = findSymbolParameters.getProject();
+        IdFilter idFilter = findSymbolParameters.getIdFilter();
+        ProjectAwareSearchScope searchScope = findSymbolParameters.getSearchScope();
 
-		StubIndex.getInstance().processElements(CSharpIndexKeys.METHOD_INDEX, name, project, searchScope, idFilter,
-				DotNetLikeMethodDeclaration.class, (Processor) navigationItemProcessor);
-		StubIndex.getInstance().processElements(CSharpIndexKeys.EVENT_INDEX, name, project, searchScope, idFilter,
-				DotNetEventDeclaration.class, (Processor) navigationItemProcessor);
-		StubIndex.getInstance().processElements(CSharpIndexKeys.PROPERTY_INDEX, name, project, searchScope, idFilter,
-				DotNetPropertyDeclaration.class, (Processor) navigationItemProcessor);
-		StubIndex.getInstance().processElements(CSharpIndexKeys.FIELD_INDEX, name, project, searchScope, idFilter,
-				DotNetFieldDeclaration.class, (Processor) navigationItemProcessor);
-	}
+        Predicate genericProcessor = (Predicate) navigationItemProcessor;
+        StubIndex.getInstance().processElements(
+            CSharpIndexKeys.METHOD_INDEX,
+            name,
+            project,
+            searchScope,
+            idFilter,
+            DotNetLikeMethodDeclaration.class,
+            genericProcessor
+        );
+        StubIndex.getInstance().processElements(
+            CSharpIndexKeys.EVENT_INDEX,
+            name,
+            project,
+            searchScope,
+            idFilter,
+            DotNetEventDeclaration.class,
+            genericProcessor
+        );
+        StubIndex.getInstance().processElements(
+            CSharpIndexKeys.PROPERTY_INDEX,
+            name,
+            project,
+            searchScope,
+            idFilter,
+            DotNetPropertyDeclaration.class,
+            genericProcessor
+        );
+        StubIndex.getInstance().processElements(
+            CSharpIndexKeys.FIELD_INDEX,
+            name,
+            project,
+            searchScope,
+            idFilter,
+            DotNetFieldDeclaration.class,
+            genericProcessor
+        );
+    }
 }

@@ -13,13 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.resolve;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.application.progress.ProgressIndicatorProvider;
 import consulo.application.util.NotNullLazyValue;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.CSharpCastType;
 import consulo.csharp.lang.impl.psi.CSharpElementVisitor;
 import consulo.csharp.lang.impl.psi.resolve.baseResolveContext.MapElementGroupCollectors;
@@ -44,48 +42,49 @@ import consulo.util.dataholder.UserDataHolder;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 26.10.14
+ * @since 2014-10-26
  */
 public abstract class CSharpBaseResolveContext<T extends DotNetElement & DotNetModifierListOwner> implements CSharpResolveContext {
-    private final NotNullLazyValue<SimpleElementGroupCollectors.IndexMethod> myIndexMethodCollectorValue = new NotNullLazyValue<SimpleElementGroupCollectors.IndexMethod>() {
+    private final NotNullLazyValue<SimpleElementGroupCollectors.IndexMethod> myIndexMethodCollectorValue = new NotNullLazyValue<>() {
         @Override
         protected SimpleElementGroupCollectors.IndexMethod compute() {
             return new SimpleElementGroupCollectors.IndexMethod(CSharpBaseResolveContext.this);
         }
     };
 
-    private final NotNullLazyValue<SimpleElementGroupCollectors.Constructor> myConstructorCollectorValue = new NotNullLazyValue<SimpleElementGroupCollectors.Constructor>() {
+    private final NotNullLazyValue<SimpleElementGroupCollectors.Constructor> myConstructorCollectorValue = new NotNullLazyValue<>() {
         @Override
         protected SimpleElementGroupCollectors.Constructor compute() {
             return new SimpleElementGroupCollectors.Constructor(CSharpBaseResolveContext.this);
         }
     };
 
-    private final NotNullLazyValue<SimpleElementGroupCollectors.DeConstructor> myDeConstructorCollectorValue = new NotNullLazyValue<SimpleElementGroupCollectors.DeConstructor>() {
+    private final NotNullLazyValue<SimpleElementGroupCollectors.DeConstructor> myDeConstructorCollectorValue = new NotNullLazyValue<>() {
         @Override
         protected SimpleElementGroupCollectors.DeConstructor compute() {
             return new SimpleElementGroupCollectors.DeConstructor(CSharpBaseResolveContext.this);
         }
     };
 
-    private final NotNullLazyValue<MapElementGroupCollectors.ConversionMethod> myConversionMethodCollectorValue = new NotNullLazyValue<MapElementGroupCollectors.ConversionMethod>() {
+    private final NotNullLazyValue<MapElementGroupCollectors.ConversionMethod> myConversionMethodCollectorValue = new NotNullLazyValue<>() {
         @Override
         protected MapElementGroupCollectors.ConversionMethod compute() {
             return new MapElementGroupCollectors.ConversionMethod(CSharpBaseResolveContext.this);
         }
     };
 
-    private final NotNullLazyValue<MapElementGroupCollectors.OperatorMethod> myOperatorMethodCollectorValue = new NotNullLazyValue<MapElementGroupCollectors.OperatorMethod>() {
+    private final NotNullLazyValue<MapElementGroupCollectors.OperatorMethod> myOperatorMethodCollectorValue = new NotNullLazyValue<>() {
         @Override
         protected MapElementGroupCollectors.OperatorMethod compute() {
             return new MapElementGroupCollectors.OperatorMethod(CSharpBaseResolveContext.this);
         }
     };
 
-    private final NotNullLazyValue<MapElementGroupCollectors.Other> myOtherCollectorValue = new NotNullLazyValue<MapElementGroupCollectors.Other>() {
+    private final NotNullLazyValue<MapElementGroupCollectors.Other> myOtherCollectorValue = new NotNullLazyValue<>() {
         @Override
         protected MapElementGroupCollectors.Other compute() {
             return new MapElementGroupCollectors.Other(CSharpBaseResolveContext.this);
@@ -251,7 +250,7 @@ public abstract class CSharpBaseResolveContext<T extends DotNetElement & DotNetM
 
     @Nullable
     private static CSharpElementGroup<CSharpMethodDeclaration> filterElementGroupToExtensionGroup(CSharpElementGroup<PsiElement> elementGroup) {
-        final List<CSharpMethodDeclaration> extensions = new SmartList<>();
+        List<CSharpMethodDeclaration> extensions = new SmartList<>();
         elementGroup.process(element ->
         {
             if (element instanceof CSharpMethodDeclaration && ((CSharpMethodDeclaration) element).isExtension()) {
@@ -290,9 +289,9 @@ public abstract class CSharpBaseResolveContext<T extends DotNetElement & DotNetM
         return selectedElements;
     }
 
-    @RequiredReadAction
     @Override
-    public boolean processElements(final Processor<PsiElement> processor, boolean deep) {
+    @RequiredReadAction
+    public boolean processElements(Predicate<PsiElement> processor, boolean deep) {
         if (processElementsImpl(processor)) {
             return !deep || getSuperContext().processElements(processor, true);
         }
@@ -302,7 +301,7 @@ public abstract class CSharpBaseResolveContext<T extends DotNetElement & DotNetM
     }
 
     @RequiredReadAction
-    public boolean processElementsImpl(Processor<PsiElement> processor) {
+    public boolean processElementsImpl(Predicate<PsiElement> processor) {
         Map<String, CSharpElementGroup<PsiElement>> map = myOtherCollectorValue.getValue().toMap();
 
         return map == null || ContainerUtil.process(map.values(), processor);

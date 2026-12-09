@@ -13,40 +13,42 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.resolve;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.application.progress.ProgressManager;
 import consulo.application.util.RecursionManager;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.impl.psi.CSharpElementVisitor;
+import consulo.csharp.lang.impl.psi.source.CSharpExtensionBlockUtil;
 import consulo.csharp.lang.impl.psi.source.resolve.type.wrapper.GenericUnwrapTool;
 import consulo.csharp.lang.psi.CSharpMethodDeclaration;
 import consulo.csharp.lang.psi.CSharpTypeDeclaration;
 import consulo.dotnet.psi.DotNetNamedElement;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
-import consulo.csharp.lang.impl.psi.source.CSharpExtensionBlockUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 29.09.14
+ * @since 2014-09-29
  */
 public class CSharpTypeResolveContext extends CSharpBaseResolveContext<CSharpTypeDeclaration> {
     @RequiredReadAction
-    public CSharpTypeResolveContext(CSharpTypeDeclaration element,
-                                    DotNetGenericExtractor genericExtractor,
-                                    @Nullable Set<String> recursiveGuardSet) {
+    public CSharpTypeResolveContext(
+        CSharpTypeDeclaration element,
+        DotNetGenericExtractor genericExtractor,
+        @Nullable Set<String> recursiveGuardSet
+    ) {
         super(element, genericExtractor, recursiveGuardSet);
     }
 
     @Override
+    @RequiredReadAction
     public void acceptChildren(CSharpElementVisitor visitor) {
         for (DotNetNamedElement element : myElement.getMembers()) {
             ProgressManager.checkCanceled();
@@ -60,32 +62,33 @@ public class CSharpTypeResolveContext extends CSharpBaseResolveContext<CSharpTyp
         }
     }
 
-    @RequiredReadAction
     @Override
-    public boolean processExtensionMethodGroups(Processor<CSharpMethodDeclaration> processor) {
+    @RequiredReadAction
+    public boolean processExtensionMethodGroups(Predicate<CSharpMethodDeclaration> processor) {
         for (DotNetNamedElement element : myElement.getMembers()) {
-            if (element instanceof CSharpMethodDeclaration && ((CSharpMethodDeclaration) element).isExtension()) {
-                if (!processor.process((CSharpMethodDeclaration) element)) {
+            if (element instanceof CSharpMethodDeclaration methodDecl && methodDecl.isExtension()) {
+                if (!processor.test(methodDecl)) {
                     return false;
                 }
             }
         }
         for (CSharpMethodDeclaration extensionMethod : CSharpExtensionBlockUtil.getExtensionMethods(myElement)) {
-            if (!processor.process(extensionMethod)) {
+            if (!processor.test(extensionMethod)) {
                 return false;
             }
         }
         return true;
     }
 
-    @RequiredReadAction
     @Override
+    @RequiredReadAction
     protected List<DotNetTypeRef> getExtendTypeRefs() {
         DotNetTypeRef[] typeRefs = myElement.getExtendTypeRefs();
         List<DotNetTypeRef> extendTypeRefs = new ArrayList<>(typeRefs.length);
 
         for (DotNetTypeRef typeRef : typeRefs) {
-            DotNetTypeRef ref = RecursionManager.doPreventingRecursion(this, false, () -> GenericUnwrapTool.exchangeTypeRef(typeRef, myExtractor));
+            DotNetTypeRef ref =
+                RecursionManager.doPreventingRecursion(this, false, () -> GenericUnwrapTool.exchangeTypeRef(typeRef, myExtractor));
             if (ref == null) {
                 continue;
             }

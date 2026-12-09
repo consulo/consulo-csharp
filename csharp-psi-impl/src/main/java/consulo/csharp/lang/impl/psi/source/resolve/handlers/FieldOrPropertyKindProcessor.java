@@ -13,11 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.handlers;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.application.util.function.Processor;
 import consulo.csharp.lang.impl.psi.source.CSharpReferenceExpressionImplUtil;
 import consulo.csharp.lang.impl.psi.source.CSharpShortObjectInitializerExpressionImpl;
 import consulo.csharp.lang.impl.psi.source.CSharpWithExpressionImpl;
@@ -35,79 +33,71 @@ import consulo.language.psi.PsiElement;
 import consulo.language.psi.ResolveResult;
 import consulo.language.psi.resolve.ResolveState;
 import consulo.language.psi.util.PsiTreeUtil;
-
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 27.07.2015
+ * @since 2015-07-27
  */
-public class FieldOrPropertyKindProcessor implements KindProcessor
-{
-	@RequiredReadAction
-	@Override
-	public void process(CSharpResolveOptions options,
-			DotNetGenericExtractor defaultExtractor,
-			@Nullable PsiElement forceQualifierElement,
-			Processor<ResolveResult> processor)
-	{
-		PsiElement element = options.getElement();
+public class FieldOrPropertyKindProcessor implements KindProcessor {
+    @Override
+    @RequiredReadAction
+    public void process(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
+        PsiElement element = options.getElement();
 
-		DotNetTypeRef resolvedTypeRef = null;
+        DotNetTypeRef resolvedTypeRef = null;
 
-		CSharpFieldOrPropertySetBlock block = PsiTreeUtil.getParentOfType(element, CSharpFieldOrPropertySetBlock.class);
-		if(block != null)
-		{
-			PsiElement parent = block.getParent();
-			if(parent instanceof CSharpShortObjectInitializerExpressionImpl)
-			{
-				resolvedTypeRef = ((CSharpShortObjectInitializerExpressionImpl) parent).toTypeRef(true);
-			}
-			else if(parent instanceof CSharpWithExpressionImpl withExpression)
-			{
-				// r with { X = 1 } - the members of the type of r
-				resolvedTypeRef = withExpression.toTypeRef(true);
-			}
-		}
+        CSharpFieldOrPropertySetBlock block = PsiTreeUtil.getParentOfType(element, CSharpFieldOrPropertySetBlock.class);
+        if (block != null) {
+            PsiElement parent = block.getParent();
+            if (parent instanceof CSharpShortObjectInitializerExpressionImpl) {
+                resolvedTypeRef = ((CSharpShortObjectInitializerExpressionImpl) parent).toTypeRef(true);
+            }
+            else if (parent instanceof CSharpWithExpressionImpl withExpression) {
+                // r with { X = 1 } - the members of the type of r
+                resolvedTypeRef = withExpression.toTypeRef(true);
+            }
+        }
 
-		if(resolvedTypeRef == null)
-		{
-			CSharpCallArgumentListOwner callArgumentListOwner = PsiTreeUtil.getParentOfType(element, CSharpCallArgumentListOwner.class);
+        if (resolvedTypeRef == null) {
+            CSharpCallArgumentListOwner callArgumentListOwner = PsiTreeUtil.getParentOfType(element, CSharpCallArgumentListOwner.class);
 
-			if(callArgumentListOwner instanceof CSharpNewExpression)
-			{
-				resolvedTypeRef = ((CSharpNewExpression) callArgumentListOwner).toTypeRef(false);
-			}
-			else if(callArgumentListOwner instanceof DotNetAttribute)
-			{
-				resolvedTypeRef = ((DotNetAttribute) callArgumentListOwner).toTypeRef();
-			}
-			else
-			{
-				resolvedTypeRef = DotNetTypeRef.ERROR_TYPE;
-			}
-		}
+            if (callArgumentListOwner instanceof CSharpNewExpression) {
+                resolvedTypeRef = ((CSharpNewExpression) callArgumentListOwner).toTypeRef(false);
+            }
+            else if (callArgumentListOwner instanceof DotNetAttribute) {
+                resolvedTypeRef = ((DotNetAttribute) callArgumentListOwner).toTypeRef();
+            }
+            else {
+                resolvedTypeRef = DotNetTypeRef.ERROR_TYPE;
+            }
+        }
 
-		if(resolvedTypeRef == DotNetTypeRef.ERROR_TYPE)
-		{
-			return;
-		}
+        if (resolvedTypeRef == DotNetTypeRef.ERROR_TYPE) {
+            return;
+        }
 
-		DotNetTypeResolveResult typeResolveResult = resolvedTypeRef.resolve();
+        DotNetTypeResolveResult typeResolveResult = resolvedTypeRef.resolve();
 
-		PsiElement typeElement = typeResolveResult.getElement();
-		if(typeElement == null)
-		{
-			return;
-		}
+        PsiElement typeElement = typeResolveResult.getElement();
+        if (typeElement == null) {
+            return;
+        }
 
-		DotNetGenericExtractor genericExtractor = typeResolveResult.getGenericExtractor();
+        DotNetGenericExtractor genericExtractor = typeResolveResult.getGenericExtractor();
 
-		StubScopeProcessor scopeProcessor = CSharpReferenceExpressionImplUtil.createMemberProcessor(options, processor);
+        StubScopeProcessor scopeProcessor = CSharpReferenceExpressionImplUtil.createMemberProcessor(options, processor);
 
-		ResolveState state = ResolveState.initial();
-		state = state.put(CSharpResolveUtil.EXTRACTOR, genericExtractor);
-		state = state.put(CSharpResolveUtil.SELECTOR, options.getSelector());
-		CSharpResolveUtil.walkChildren(scopeProcessor, typeElement, false, true, state);
-	}
+        ResolveState state = ResolveState.initial();
+        state = state.put(CSharpResolveUtil.EXTRACTOR, genericExtractor);
+        state = state.put(CSharpResolveUtil.SELECTOR, options.getSelector());
+        CSharpResolveUtil.walkChildren(scopeProcessor, typeElement, false, true, state);
+    }
 }

@@ -13,38 +13,37 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.handlers;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.application.util.function.Processor;
-import consulo.csharp.lang.psi.CSharpReferenceExpression;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveOptions;
+import consulo.csharp.lang.psi.CSharpReferenceExpression;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.ResolveResult;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Predicate;
+
 /**
  * @author VISTALL
- * @since 27.07.2015
+ * @since 2015-07-27
  */
-public class DummyKindProcessor implements KindProcessor
-{
-	private CSharpReferenceExpression.ResolveToKind myValue;
+public class DummyKindProcessor implements KindProcessor {
+    private CSharpReferenceExpression.ResolveToKind myValue;
 
-	public DummyKindProcessor(CSharpReferenceExpression.ResolveToKind value)
-	{
-		myValue = value;
-	}
+    public DummyKindProcessor(CSharpReferenceExpression.ResolveToKind value) {
+        myValue = value;
+    }
 
-	@RequiredReadAction
-	@Override
-	public void process(CSharpResolveOptions options,
-			DotNetGenericExtractor defaultExtractor,
-			@Nullable PsiElement forceQualifierElement,
-			Processor<ResolveResult> processor)
-	{
-		throw new UnsupportedOperationException(myValue.name());
-	}
+    @Override
+    @RequiredReadAction
+    public void process(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
+        throw new UnsupportedOperationException(myValue.name());
+    }
 }

@@ -13,81 +13,74 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package consulo.csharp.lang.impl.psi.source.resolve.handlers;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.csharp.lang.psi.CSharpCallArgumentListOwner;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveOptions;
 import consulo.csharp.lang.impl.psi.source.resolve.CSharpResolveResult;
 import consulo.csharp.lang.impl.psi.source.resolve.MethodResolveResult;
 import consulo.csharp.lang.impl.psi.source.resolve.methodResolving.MethodResolvePriorityInfo;
 import consulo.csharp.lang.impl.psi.source.resolve.methodResolving.arguments.NCallArgument;
 import consulo.csharp.lang.impl.psi.source.resolve.util.CSharpResolveUtil;
+import consulo.csharp.lang.psi.CSharpCallArgumentListOwner;
 import consulo.csharp.lang.psi.resolve.CSharpNamedResolveSelector;
 import consulo.csharp.lang.psi.resolve.CSharpResolveSelector;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.ResolveResult;
-import consulo.application.util.function.Processor;
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * @author VISTALL
- * @since 27.07.2015
+ * @since 2015-07-27
  */
-public class ParameterKindProcessor implements KindProcessor
-{
-	@RequiredReadAction
-	@Override
-	public void process(CSharpResolveOptions options,
-			DotNetGenericExtractor defaultExtractor,
-			@Nullable PsiElement forceQualifierElement,
-			Processor<ResolveResult> processor)
-	{
-		final CSharpCallArgumentListOwner callArgumentListOwner = options.getCallArgumentListOwner();
+public class ParameterKindProcessor implements KindProcessor {
+    @Override
+    @RequiredReadAction
+    public void process(
+        CSharpResolveOptions options,
+        DotNetGenericExtractor defaultExtractor,
+        @Nullable PsiElement forceQualifierElement,
+        Predicate<ResolveResult> processor
+    ) {
+        CSharpCallArgumentListOwner callArgumentListOwner = options.getCallArgumentListOwner();
 
-		CSharpResolveSelector selector = options.getSelector();
+        CSharpResolveSelector selector = options.getSelector();
 
-		if(callArgumentListOwner == null)
-		{
-			return;
-		}
+        if (callArgumentListOwner == null) {
+            return;
+        }
 
-		ResolveResult[] resolveResults = callArgumentListOwner.multiResolve(false);
-		ResolveResult goodResolveResult = CSharpResolveUtil.findValidOrFirstMaybeResult(resolveResults);
+        ResolveResult[] resolveResults = callArgumentListOwner.multiResolve(false);
+        ResolveResult goodResolveResult = CSharpResolveUtil.findValidOrFirstMaybeResult(resolveResults);
 
-		if(goodResolveResult == null)
-		{
-			return;
-		}
+        if (goodResolveResult == null) {
+            return;
+        }
 
-		if(!(goodResolveResult instanceof MethodResolveResult))
-		{
-			return;
-		}
+        if (!(goodResolveResult instanceof MethodResolveResult methodResolveResult)) {
+            return;
+        }
 
-		MethodResolvePriorityInfo ourCalcResult = ((MethodResolveResult) goodResolveResult).getCalcResult();
+        MethodResolvePriorityInfo ourCalcResult = methodResolveResult.getCalcResult();
 
-		for(NCallArgument o : ourCalcResult.getArguments())
-		{
-			PsiElement parameterElement = o.getParameterElement();
-			if(parameterElement != null)
-			{
-				if(selector != null)
-				{
-					String parameterName = o.getParameterName();
-					assert parameterName != null;
-					if(selector instanceof CSharpNamedResolveSelector && ((CSharpNamedResolveSelector) selector).isNameEqual(parameterName))
-					{
-						processor.process(new CSharpResolveResult(parameterElement));
-					}
-				}
-				else
-				{
-					processor.process(new CSharpResolveResult(parameterElement));
-				}
-			}
-		}
-	}
+        for (NCallArgument o : ourCalcResult.getArguments()) {
+            PsiElement parameterElement = o.getParameterElement();
+            if (parameterElement != null) {
+                if (selector != null) {
+                    String parameterName = o.getParameterName();
+                    assert parameterName != null;
+                    if (selector instanceof CSharpNamedResolveSelector namedResolveSelector
+                        && namedResolveSelector.isNameEqual(parameterName)) {
+                        processor.test(new CSharpResolveResult(parameterElement));
+                    }
+                }
+                else {
+                    processor.test(new CSharpResolveResult(parameterElement));
+                }
+            }
+        }
+    }
 }
