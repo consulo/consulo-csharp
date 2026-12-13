@@ -30,103 +30,85 @@ import consulo.dotnet.psi.DotNetNamedElement;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
 import consulo.language.psi.PsiElement;
 import consulo.util.collection.ContainerUtil;
-import consulo.util.lang.function.Condition;
 
 import java.util.function.Consumer;
 
 /**
  * @author VISTALL
- * @since 26.10.14
+ * @since 2014-10-26
  */
 @ExtensionImpl
-public class StructOrGenericParameterConstructorProvider implements CSharpAdditionalMemberProvider
-{
-	@RequiredReadAction
-	@Override
-	public void processAdditionalMembers(DotNetElement element,
-			DotNetGenericExtractor extractor,
-			Consumer<PsiElement> consumer)
-	{
-		if(element instanceof CSharpTypeDeclaration && ((CSharpTypeDeclaration) element).isStruct())
-		{
-			CSharpTypeDeclaration typeDeclaration = (CSharpTypeDeclaration) element;
-			DotNetNamedElement parameterlessConstructor = ContainerUtil.find(typeDeclaration.getMembers(), new Condition<DotNetNamedElement>()
-			{
-				@Override
-				public boolean value(DotNetNamedElement element)
-				{
-					if(element instanceof CSharpConstructorDeclaration && !((CSharpConstructorDeclaration) element).isDeConstructor())
-					{
-						if(((CSharpConstructorDeclaration) element).getParameters().length == 0)
-						{
-							return true;
-						}
-					}
-					return false;
-				}
-			});
+public class StructOrGenericParameterConstructorProvider implements CSharpAdditionalMemberProvider {
+    @RequiredReadAction
+    @Override
+    public void processAdditionalMembers(
+        DotNetElement element,
+        DotNetGenericExtractor extractor,
+        Consumer<PsiElement> consumer
+    ) {
+        if (element instanceof CSharpTypeDeclaration typeDecl && typeDecl.isStruct()) {
+            DotNetNamedElement parameterlessConstructor = ContainerUtil.find(
+                typeDecl.getMembers(),
+                namedElem -> namedElem instanceof CSharpConstructorDeclaration constructorDecl
+                    && !constructorDecl.isDeConstructor() && constructorDecl.getParameters().length == 0
+            );
 
-			if(parameterlessConstructor == null)
-			{
-				buildDefaultConstructor((DotNetNamedElement) element, extractor, consumer);
-			}
-		}
-		else if(element instanceof CSharpTypeDeclaration)
-		{
-			CSharpTypeDeclaration typeDeclaration = (CSharpTypeDeclaration) element;
-			DotNetNamedElement anyConstructor = ContainerUtil.find(typeDeclaration.getMembers(), e -> e instanceof CSharpConstructorDeclaration && !((CSharpConstructorDeclaration) e).isDeConstructor());
+            if (parameterlessConstructor == null) {
+                buildDefaultConstructor(typeDecl, extractor, consumer);
+            }
+        }
+        else if (element instanceof CSharpTypeDeclaration typeDecl) {
+            DotNetNamedElement anyConstructor = ContainerUtil.find(
+                typeDecl.getMembers(),
+                e -> e instanceof CSharpConstructorDeclaration constructorDecl && !constructorDecl.isDeConstructor()
+            );
 
-			if(anyConstructor == null)
-			{
-				buildDefaultConstructor((DotNetNamedElement) element, extractor, consumer);
-			}
-		}
-		else if(element instanceof DotNetGenericParameter)
-		{
-			// we need always create constructor, it ill check in CS0304
-			buildDefaultConstructor((DotNetNamedElement) element, extractor, consumer);
-		}
-	}
+            if (anyConstructor == null) {
+                buildDefaultConstructor(typeDecl, extractor, consumer);
+            }
+        }
+        else if (element instanceof DotNetGenericParameter genericParam) {
+            // we need always create constructor, it ill check in CS0304
+            buildDefaultConstructor(genericParam, extractor, consumer);
+        }
+    }
 
-	@Override
-	public Target getTarget()
-	{
-		return Target.CONSTRUCTOR;
-	}
+    @Override
+    public Target getTarget() {
+        return Target.CONSTRUCTOR;
+    }
 
-	@RequiredReadAction
-	private static void buildDefaultConstructor(DotNetNamedElement element,
-			DotNetGenericExtractor extractor,
-			Consumer<PsiElement> consumer)
-	{
-		String name = element.getName();
-		if(name == null)
-		{
-			return;
-		}
-		CSharpLightConstructorDeclarationBuilder builder = buildDefaultConstructor(element, name);
+    @RequiredReadAction
+    private static void buildDefaultConstructor(
+        DotNetNamedElement element,
+        DotNetGenericExtractor extractor,
+        Consumer<PsiElement> consumer
+    ) {
+        String name = element.getName();
+        if (name == null) {
+            return;
+        }
+        CSharpLightConstructorDeclarationBuilder builder = buildDefaultConstructor(element, name);
 
-		CSharpMethodDeclaration delegatedMethod = element.getUserData(CSharpResolveUtil.DELEGATE_METHOD_TYPE);
-		if(delegatedMethod != null)
-		{
-			CSharpLightParameterBuilder parameter = new CSharpLightParameterBuilder(element.getProject());
-			parameter = parameter.withName("p");
+        CSharpMethodDeclaration delegatedMethod = element.getUserData(CSharpResolveUtil.DELEGATE_METHOD_TYPE);
+        if (delegatedMethod != null) {
+            CSharpLightParameterBuilder parameter = new CSharpLightParameterBuilder(element.getProject());
+            parameter = parameter.withName("p");
 
-			CSharpMethodDeclaration extractedMethod = GenericUnwrapTool.extract(delegatedMethod, extractor);
-			parameter = parameter.withTypeRef(new CSharpLambdaTypeRef(extractedMethod));
-			builder.addParameter(parameter);
-		}
-		consumer.accept(builder);
-	}
+            CSharpMethodDeclaration extractedMethod = GenericUnwrapTool.extract(delegatedMethod, extractor);
+            parameter = parameter.withTypeRef(new CSharpLambdaTypeRef(extractedMethod));
+            builder.addParameter(parameter);
+        }
+        consumer.accept(builder);
+    }
 
-	@RequiredReadAction
-	public static CSharpLightConstructorDeclarationBuilder buildDefaultConstructor(DotNetNamedElement element, String name)
-	{
-		CSharpLightConstructorDeclarationBuilder builder = new CSharpLightConstructorDeclarationBuilder(element);
-		builder.addModifier(CSharpModifier.PUBLIC);
-		builder.setNavigationElement(element);
-		builder.withParent(element);
-		builder.withName(name);
-		return builder;
-	}
+    @RequiredReadAction
+    public static CSharpLightConstructorDeclarationBuilder buildDefaultConstructor(DotNetNamedElement element, String name) {
+        CSharpLightConstructorDeclarationBuilder builder = new CSharpLightConstructorDeclarationBuilder(element);
+        builder.addModifier(CSharpModifier.PUBLIC);
+        builder.setNavigationElement(element);
+        builder.withParent(element);
+        builder.withName(name);
+        return builder;
+    }
 }
