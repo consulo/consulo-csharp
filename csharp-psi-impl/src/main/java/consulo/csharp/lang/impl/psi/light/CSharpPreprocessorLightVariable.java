@@ -16,6 +16,10 @@
 
 package consulo.csharp.lang.impl.psi.light;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
 import consulo.csharp.lang.CSharpPreprocessorLanguage;
@@ -83,25 +87,20 @@ public class CSharpPreprocessorLightVariable extends LightElement implements CSh
     }
 
     @Override
-    public boolean canNavigate() {
-        return true;
+    public NavigateOptions calcNavigateOptions() {
+        return NavigateOptions.SOURCE;
     }
 
     @Override
-    public boolean canNavigateToSource() {
-        return true;
-    }
-
-    @Override
-    public void navigate(boolean requestFocus) {
+    public Coroutine<NavigationRequest, NavigationResult> navigateAsync() {
         if (myModule == null) {
-            ((Navigatable) myTarget).navigate(requestFocus);
+            return ((Navigatable) myTarget).navigateAsync();
         }
-        else {
+        return Navigatable.uiNavigation(request -> {
             CSharpLanguageInternal internal = myModule.getApplication().getInstance(CSharpLanguageInternal.class);
 
             internal.openModuleSettings(myModule);
-        }
+        });
     }
 
     @Override

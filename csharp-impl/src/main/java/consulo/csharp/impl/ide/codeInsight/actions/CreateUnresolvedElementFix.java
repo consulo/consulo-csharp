@@ -16,6 +16,8 @@
 
 package consulo.csharp.impl.ide.codeInsight.actions;
 
+import java.util.concurrent.CompletableFuture;
+import consulo.ui.UIAccess;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
 import consulo.application.Application;
@@ -105,7 +107,7 @@ public abstract class CreateUnresolvedElementFix extends BaseIntentionAction imp
 
         assert targetForGenerate instanceof CSharpBodyWithBraces;
 
-        Editor editorForAdd;
+        CompletableFuture<@Nullable Editor> editorForAdd;
         DotNetNamedElement[] members = targetForGenerate.getMembers();
         if (members.length == 0) {
           CSharpGenerateUtil.normalizeBraces((CSharpBodyWithBraces)targetForGenerate);
@@ -120,43 +122,31 @@ public abstract class CreateUnresolvedElementFix extends BaseIntentionAction imp
           editorForAdd = openEditor(lastElement, lastElement.getTextRange().getEndOffset());
         }
 
-        if (editorForAdd == null) {
-          return;
-        }
-
-        templateManager.startTemplate(editorForAdd, template);
+        UIAccess uiAccess = UIAccess.current();
+        // the editor is not available at once, the template is started when the file is opened
+        editorForAdd.whenCompleteAsync((openedEditor, error) -> {
+          if (error != null || openedEditor == null || openedEditor.isDisposed() || project.isDisposed()) {
+            return;
+          }
+          templateManager.startTemplate(openedEditor, template);
+        }, uiAccess);
       }
     }.execute();
   }
 
-  @Nullable
-  protected Editor openEditor(PsiElement anchor, int offset) {
+  protected CompletableFuture<@Nullable Editor> openEditor(PsiElement anchor, int offset) {
     PsiFile containingFile = anchor.getContainingFile();
     if (containingFile == null) {
-      return null;
+      return CompletableFuture.completedFuture(null);
     }
     VirtualFile virtualFile = containingFile.getVirtualFile();
     if (virtualFile == null) {
-      return null;
+      return CompletableFuture.completedFuture(null);
     }
 
     Project project = containingFile.getProject();
-    FileEditorProviderManager editorProviderManager = FileEditorProviderManager.getInstance();
-    if (editorProviderManager.getProviders(project, virtualFile).length == 0) {
-      Messages.showMessageDialog(project,
-                                 IdeBundle.message("error.files.of.this.type.cannot.be.opened", Application.get().getName().get()),
-                                 IdeBundle.message("title.cannot.open.file"),
-                                 Messages.getErrorIcon());
-      return null;
-    }
-
-    OpenFileDescriptor descriptor = OpenFileDescriptorFactory.getInstance(project).builder(virtualFile).build();
-    Editor editor = FileEditorManager.getInstance(project).openTextEditor(descriptor, true);
-    if (editor != null) {
-      editor.getCaretModel().moveToOffset(offset);
-      editor.getScrollingModel().scrollToCaret(ScrollType.RELATIVE);
-      return editor;
-    }
-    return null;
+    // the caret is placed at the offset by the descriptor
+    OpenFileDescriptor descriptor = OpenFileDescriptorFactory.getInstance(project).builder(virtualFile).offset(offset).build();
+    return FileEditorManager.getInstance(project).openTextEditorAsync(descriptor, true);
   }
 }

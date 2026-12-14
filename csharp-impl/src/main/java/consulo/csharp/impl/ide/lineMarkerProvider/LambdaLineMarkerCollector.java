@@ -16,6 +16,7 @@
 
 package consulo.csharp.impl.ide.lineMarkerProvider;
 
+import consulo.navigation.NavigationRunner;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.application.AllIcons;
 import consulo.codeEditor.markup.GutterIconRenderer;
@@ -115,7 +116,7 @@ public class LambdaLineMarkerCollector implements LineMarkerCollector
 					PsiElement element = lambdaResolveResult.getElement();
 					if(element instanceof Navigatable)
 					{
-						((Navigatable) element).navigate(true);
+						NavigationRunner.navigate(element.getProject(), (Navigatable) element, true);
 					}
 				}
 			}, GutterIconRenderer.Alignment.RIGHT);

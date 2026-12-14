@@ -16,6 +16,11 @@
 
 package consulo.csharp.lang.impl.psi.msil;
 
+import consulo.navigation.NavigationRunner;
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.csharp.lang.CSharpFileType;
 import consulo.csharp.lang.impl.psi.CSharpElementCompareUtil;
@@ -65,9 +70,9 @@ public abstract class MsilElementWrapper<T extends PsiElement> extends CSharpLig
 	}
 
 	@Override
-	public boolean canNavigate()
+	public NavigateOptions calcNavigateOptions()
 	{
-		return true;
+		return NavigateOptions.SOURCE;
 	}
 
 	@Nullable
@@ -82,8 +87,13 @@ public abstract class MsilElementWrapper<T extends PsiElement> extends CSharpLig
 	}
 
 	@Override
+	public Coroutine<NavigationRequest, NavigationResult> navigateAsync()
+	{
+		return Navigatable.uiNavigation(request -> navigateToRepresentation());
+	}
+
 	@RequiredUIAccess
-	public void navigate(boolean requestFocus)
+	private void navigateToRepresentation()
 	{
 		final Class<? extends PsiElement> navigationElementClass = getNavigationElementClass();
 
@@ -121,12 +131,8 @@ public abstract class MsilElementWrapper<T extends PsiElement> extends CSharpLig
 				});
 
 				Navigatable navigatable = navigatableRef.get();
-				if(navigatable != null)
-				{
-					navigatable.navigate(true);
-				}
-
-				file.navigate(true);
+				// the element of this wrapper when it is found in the file, otherwise the file itself
+				NavigationRunner.navigate(file.getProject(), navigatable != null ? navigatable : file, true);
 			}
 		};
 

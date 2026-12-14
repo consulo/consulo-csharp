@@ -111,7 +111,7 @@ public class CSharpNewModuleBuilder implements NewModuleBuilder {
                     if (dir != null) {
                         VirtualFile mainFile = dir.findFileByRelativePath("Program.cs");
                         if (mainFile != null) {
-                            FileEditorManager.getInstance(modifiableRootModel.getProject()).openFile(mainFile, false);
+                            FileEditorManager.getInstance(modifiableRootModel.getProject()).openFileAsync(mainFile, false);
                         }
                     }
                 }));

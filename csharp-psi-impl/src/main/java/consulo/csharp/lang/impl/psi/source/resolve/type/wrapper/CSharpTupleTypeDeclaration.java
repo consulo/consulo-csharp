@@ -16,6 +16,9 @@
 
 package consulo.csharp.lang.impl.psi.source.resolve.type.wrapper;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
 import consulo.csharp.lang.CSharpLanguage;
@@ -70,13 +73,9 @@ public class CSharpTupleTypeDeclaration extends LightElement implements CSharpTy
 			CSharpLightFieldDeclarationBuilder builder = new CSharpLightFieldDeclarationBuilder(type.getProject())
 			{
 				@Override
-				public void navigate(boolean requestFocus)
+				public Coroutine<NavigationRequest, NavigationResult> navigateAsync()
 				{
-					PsiElement element = getUserData(TUPLE_ELEMENT);
-					if(element instanceof Navigatable)
-					{
-						((Navigatable) element).navigate(true);
-					}
+					return Navigatable.navigationTo(request -> getUserData(TUPLE_ELEMENT) instanceof Navigatable navigatable ? navigatable : null);
 				}
 
 				@Override

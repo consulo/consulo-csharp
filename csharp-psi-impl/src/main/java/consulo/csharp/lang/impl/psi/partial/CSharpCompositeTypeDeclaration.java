@@ -16,6 +16,10 @@
 
 package consulo.csharp.lang.impl.psi.partial;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
 import consulo.application.progress.ProgressManager;
@@ -230,15 +234,15 @@ public class CSharpCompositeTypeDeclaration extends LightElement implements CSha
 	}
 
 	@Override
-	public boolean canNavigate()
+	public NavigateOptions calcNavigateOptions()
 	{
-		return true;
+		return NavigateOptions.SOURCE;
 	}
 
 	@Override
-	public void navigate(boolean requestFocus)
+	public Coroutine<NavigationRequest, NavigationResult> navigateAsync()
 	{
-		((Navigatable) myTypeDeclarations[0]).navigate(requestFocus);
+		return ((Navigatable) myTypeDeclarations[0]).navigateAsync();
 	}
 
 	@Override

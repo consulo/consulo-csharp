@@ -15,6 +15,10 @@
  */
 package consulo.csharp.lang.impl.psi.resolve;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.lang.psi.resolve.CSharpElementGroup;
 import consulo.language.impl.psi.LightElement;
@@ -67,18 +71,22 @@ public class CSharpCompositeElementGroupImpl<T extends PsiElement> extends Light
     }
 
     @Override
-    public boolean canNavigate() {
-        return true;
+    public NavigateOptions calcNavigateOptions() {
+        return NavigateOptions.SOURCE;
     }
 
     @Override
-    public void navigate(boolean requestFocus) {
-        process(t -> {
-            if (t instanceof Navigatable n) {
-                n.navigate(requestFocus);
-                return false;
-            }
-            return true;
+    public Coroutine<NavigationRequest, NavigationResult> navigateAsync() {
+        return Navigatable.navigationTo(request -> {
+            Navigatable[] found = new Navigatable[1];
+            process(t -> {
+                if (t instanceof Navigatable n) {
+                    found[0] = n;
+                    return false;
+                }
+                return true;
+            });
+            return found[0];
         });
     }
 

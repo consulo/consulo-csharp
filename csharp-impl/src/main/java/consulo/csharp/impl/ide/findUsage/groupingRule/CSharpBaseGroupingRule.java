@@ -16,6 +16,10 @@
 
 package consulo.csharp.impl.ide.findUsage.groupingRule;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.component.util.Iconable;
 import consulo.csharp.lang.CSharpLanguage;
@@ -92,27 +96,15 @@ public class CSharpBaseGroupingRule<T extends PsiElement> implements UsageGroup,
         return getText(null).compareToIgnoreCase(o.getText(null));
     }
 
-    @RequiredReadAction
     @Override
-    public void navigate(boolean requestFocus) {
-        T element = myPointer.getElement();
-        if (element instanceof Navigatable) {
-            ((Navigatable) element).navigate(requestFocus);
-        }
+    public Coroutine<NavigationRequest, NavigationResult> navigateAsync() {
+        return Navigatable.navigationTo(request -> myPointer.getElement() instanceof Navigatable navigatable ? navigatable : null);
     }
 
     @RequiredReadAction
     @Override
-    public boolean canNavigate() {
-        T element = myPointer.getElement();
-        return element instanceof Navigatable && ((Navigatable) element).canNavigate();
-    }
-
-    @RequiredReadAction
-    @Override
-    public boolean canNavigateToSource() {
-        T element = myPointer.getElement();
-        return element instanceof Navigatable && ((Navigatable) element).canNavigateToSource();
+    public NavigateOptions calcNavigateOptions() {
+        return myPointer.getElement() instanceof Navigatable navigatable ? navigatable.calcNavigateOptions() : NavigateOptions.NONE;
     }
 
     @Override

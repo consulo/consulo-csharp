@@ -16,6 +16,9 @@
 
 package consulo.csharp.lang.impl.psi.light.builder;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.csharp.lang.impl.psi.CSharpElementVisitor;
 import consulo.csharp.lang.impl.psi.source.CSharpTypeDeclarationImplUtil;
@@ -69,16 +72,15 @@ public class CSharpLightTypeDeclarationBuilder extends CSharpLightNamedElementBu
 	}
 
 	@Override
-	public void navigate(boolean requestFocus)
+	public Coroutine<NavigationRequest, NavigationResult> navigateAsync()
 	{
 		PsiElement navigationElement = getNavigationElement();
-		if(navigationElement instanceof Navigatable)
+		if(navigationElement != this && navigationElement instanceof Navigatable navigatable)
 		{
-			((Navigatable) navigationElement).navigate(requestFocus);
-			return;
+			return navigatable.navigateAsync();
 		}
 
-		super.navigate(requestFocus);
+		return super.navigateAsync();
 	}
 
 	@RequiredReadAction

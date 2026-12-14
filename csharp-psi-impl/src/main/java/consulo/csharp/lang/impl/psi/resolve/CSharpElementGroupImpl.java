@@ -15,6 +15,10 @@
  */
 package consulo.csharp.lang.impl.psi.resolve;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
 import consulo.application.progress.ProgressManager;
@@ -99,19 +103,20 @@ public class CSharpElementGroupImpl<T extends PsiElement> extends LightElement i
 
     @Override
     @RequiredReadAction
-    public boolean canNavigate() {
-        return true;
+    public NavigateOptions calcNavigateOptions() {
+        return NavigateOptions.SOURCE;
     }
 
     @Override
-    @RequiredReadAction
-    public void navigate(boolean requestFocus) {
-        for (PsiElement element : getElements()) {
-            if (element instanceof Navigatable n) {
-                n.navigate(requestFocus);
-                break;
+    public Coroutine<NavigationRequest, NavigationResult> navigateAsync() {
+        return Navigatable.navigationTo(request -> {
+            for (PsiElement element : getElements()) {
+                if (element instanceof Navigatable n) {
+                    return n;
+                }
             }
-        }
+            return null;
+        });
     }
 
     @Override

@@ -16,6 +16,7 @@
 
 package consulo.csharp.impl.ide.actions.navigate;
 
+import consulo.navigation.NavigationRunner;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.codeEditor.Editor;
 import consulo.csharp.lang.CSharpFileType;
@@ -81,14 +82,14 @@ public class GotoSuperMethodHandler implements GotoSuperActionHander
 		{
 			if(!(owner instanceof DotNetModifierListOwner && ((DotNetModifierListOwner) owner).hasModifier(DotNetModifier.ABSTRACT)))
 			{
-				((Navigatable)owner).navigate(true);
+				NavigationRunner.navigate(project, (Navigatable)owner, true);
 				return;
 			}
 		}
 		DotNetVirtualImplementOwner firstItem = ContainerUtil.getFirstItem(collection);
 		if(firstItem instanceof Navigatable)
 		{
-			((Navigatable) firstItem).navigate(true);
+			NavigationRunner.navigate(project, (Navigatable) firstItem, true);
 		}
 	}
 

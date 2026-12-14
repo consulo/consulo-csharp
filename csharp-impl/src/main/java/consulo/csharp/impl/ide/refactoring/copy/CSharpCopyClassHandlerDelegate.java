@@ -269,7 +269,7 @@ public class CSharpCopyClassHandlerDelegate extends CopyHandlerDelegateBase
 		{
 			if(!(file instanceof PsiBinaryFile))
 			{
-				EditorHelper.openInEditor(file);
+				EditorHelper.openInEditorAsync(file);
 				ToolWindowManager.getInstance(project).activateEditorComponent();
 			}
 		}

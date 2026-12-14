@@ -16,6 +16,10 @@
 
 package consulo.csharp.lang.impl.psi.source.resolve.extensionResolver;
 
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.navigation.NavigationResult;
+import consulo.navigation.NavigationRequest;
+import consulo.navigation.NavigateOptions;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.application.progress.ProgressManager;
 import consulo.csharp.lang.impl.psi.CSharpNullableTypeUtil;
@@ -322,15 +326,15 @@ public class ExtensionResolveScopeProcessor extends StubScopeProcessor
 		CSharpLightMethodDeclaration declaration = new CSharpLightMethodDeclaration(methodDeclaration, lightParameterList)
 		{
 			@Override
-			public boolean canNavigate()
+			public NavigateOptions calcNavigateOptions()
 			{
-				return true;
+				return NavigateOptions.SOURCE;
 			}
 
 			@Override
-			public void navigate(boolean requestFocus)
+			public Coroutine<NavigationRequest, NavigationResult> navigateAsync()
 			{
-				((Navigatable) methodDeclaration).navigate(requestFocus);
+				return ((Navigatable) methodDeclaration).navigateAsync();
 			}
 		};
 
