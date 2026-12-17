@@ -19,7 +19,6 @@ package consulo.csharp.impl.ide.refactoring.copy;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.application.CommonBundle;
-import consulo.application.util.function.Computable;
 import consulo.csharp.impl.ide.refactoring.util.CSharpNameSuggesterUtil;
 import consulo.csharp.lang.CSharpFileType;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
@@ -56,247 +55,208 @@ import consulo.util.io.FileUtil;
 import consulo.util.lang.StringUtil;
 import consulo.virtualFileSystem.VirtualFile;
 import consulo.virtualFileSystem.util.VirtualFileUtil;
-
 import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * @author VISTALL
  * @since 24.10.2015
  */
 @ExtensionImpl
-public class CSharpCopyClassHandlerDelegate extends CopyHandlerDelegateBase
-{
-	private static Logger LOG = Logger.getInstance(CSharpCopyClassHandlerDelegate.class);
+public class CSharpCopyClassHandlerDelegate extends CopyHandlerDelegateBase {
+    private static Logger LOG = Logger.getInstance(CSharpCopyClassHandlerDelegate.class);
 
-	@Override
-	public boolean canCopy(PsiElement[] elements, boolean fromUpdate)
-	{
-		if(elements.length == 1 && elements[0] instanceof CSharpTypeDeclaration)
-		{
-			return true;
-		}
-		return false;
-	}
+    @Override
+    public boolean canCopy(PsiElement[] elements, boolean fromUpdate) {
+        if (elements.length == 1 && elements[0] instanceof CSharpTypeDeclaration) {
+            return true;
+        }
+        return false;
+    }
 
-	@Override
-	@RequiredReadAction
-	public void doCopy(final PsiElement[] elements, PsiDirectory defaultTargetDirectory)
-	{
-		CSharpTypeDeclaration typeDeclaration = (CSharpTypeDeclaration) elements[0];
+    @Override
+    @RequiredReadAction
+    public void doCopy(final PsiElement[] elements, PsiDirectory defaultTargetDirectory) {
+        CSharpTypeDeclaration typeDeclaration = (CSharpTypeDeclaration) elements[0];
 
-		if(defaultTargetDirectory == null)
-		{
-			defaultTargetDirectory = PlatformPackageUtil.getDirectory(typeDeclaration.getContainingFile());
-		}
+        if (defaultTargetDirectory == null) {
+            defaultTargetDirectory = PlatformPackageUtil.getDirectory(typeDeclaration.getContainingFile());
+        }
 
-		Project project = defaultTargetDirectory != null ? defaultTargetDirectory.getProject() : typeDeclaration.getProject();
-		if(defaultTargetDirectory != null)
-		{
-			defaultTargetDirectory = CopyFilesOrDirectoriesHandler.resolveDirectory(defaultTargetDirectory);
-			if(defaultTargetDirectory == null)
-			{
-				return;
-			}
-		}
+        Project project = defaultTargetDirectory != null ? defaultTargetDirectory.getProject() : typeDeclaration.getProject();
+        if (defaultTargetDirectory != null) {
+            defaultTargetDirectory = CopyFilesOrDirectoriesHandler.resolveDirectory(defaultTargetDirectory);
+            if (defaultTargetDirectory == null) {
+                return;
+            }
+        }
 
-		defaultTargetDirectory = tryNotNullizeDirectory(project, defaultTargetDirectory);
+        defaultTargetDirectory = tryNotNullizeDirectory(project, defaultTargetDirectory);
 
-		doCopy(typeDeclaration, defaultTargetDirectory, project);
-	}
+        doCopy(typeDeclaration, defaultTargetDirectory, project);
+    }
 
-	@RequiredReadAction
-	private static void doCopy(CSharpTypeDeclaration typeDeclaration, @Nullable PsiDirectory defaultTargetDirectory, Project project)
-	{
-		PsiDirectory targetDirectory;
-		String newName;
-		boolean openInEditor;
-		VirtualFile virtualFile = PsiUtilCore.getVirtualFile(typeDeclaration);
-		CopyFilesOrDirectoriesDialog dialog = new CopyFilesOrDirectoriesDialog(new PsiElement[]{typeDeclaration.getContainingFile()}, defaultTargetDirectory, project, false);
-		if(dialog.showAndGet())
-		{
-			newName = dialog.getNewName();
-			targetDirectory = dialog.getTargetDirectory();
-			openInEditor = dialog.openInEditor();
-		}
-		else
-		{
-			return;
-		}
+    @RequiredReadAction
+    private static void doCopy(CSharpTypeDeclaration typeDeclaration, @Nullable PsiDirectory defaultTargetDirectory, Project project) {
+        PsiDirectory targetDirectory;
+        String newName;
+        boolean openInEditor;
+        VirtualFile virtualFile = PsiUtilCore.getVirtualFile(typeDeclaration);
+        CopyFilesOrDirectoriesDialog dialog = new CopyFilesOrDirectoriesDialog(new PsiElement[]{typeDeclaration.getContainingFile()}, defaultTargetDirectory, project, false);
+        if (dialog.showAndGet()) {
+            newName = dialog.getNewName();
+            targetDirectory = dialog.getTargetDirectory();
+            openInEditor = dialog.openInEditor();
+        }
+        else {
+            return;
+        }
 
-		if(targetDirectory != null)
-		{
-			PsiManager manager = PsiManager.getInstance(project);
-			try
-			{
-				if(virtualFile.isDirectory())
-				{
-					PsiFileSystemItem psiElement = manager.findDirectory(virtualFile);
-					MoveFilesOrDirectoriesUtil.checkIfMoveIntoSelf(psiElement, targetDirectory);
-				}
-			}
-			catch(IncorrectOperationException e)
-			{
-				CommonRefactoringUtil.showErrorHint(project, null, e.getMessage(), CommonBundle.getErrorTitle(), null);
-				return;
-			}
+        if (targetDirectory != null) {
+            PsiManager manager = PsiManager.getInstance(project);
+            try {
+                if (virtualFile.isDirectory()) {
+                    PsiFileSystemItem psiElement = manager.findDirectory(virtualFile);
+                    MoveFilesOrDirectoriesUtil.checkIfMoveIntoSelf(psiElement, targetDirectory);
+                }
+            }
+            catch (IncorrectOperationException e) {
+                CommonRefactoringUtil.showErrorHint(project, null, e.getMessage(), CommonBundle.getErrorTitle(), null);
+                return;
+            }
 
-			CommandProcessor.getInstance().executeCommand(project, () -> doCopy(typeDeclaration, newName, targetDirectory, false, openInEditor), RefactoringBundle.message("copy.handler.copy.files" +
-					".directories"), null);
-		}
-	}
+            CommandProcessor.getInstance().executeCommand(project, () -> doCopy(typeDeclaration, newName, targetDirectory, false, openInEditor), RefactoringBundle.message("copy.handler.copy.files" +
+                ".directories"), null);
+        }
+    }
 
-	@Override
-	@RequiredReadAction
-	public void doClone(PsiElement element)
-	{
-		PsiDirectory targetDirectory;
-		if(element instanceof PsiDirectory)
-		{
-			targetDirectory = ((PsiDirectory) element).getParentDirectory();
-		}
-		else
-		{
-			targetDirectory = PlatformPackageUtil.getDirectory(element);
-		}
-		targetDirectory = tryNotNullizeDirectory(element.getProject(), targetDirectory);
-		if(targetDirectory == null)
-		{
-			return;
-		}
+    @Override
+    @RequiredReadAction
+    public void doClone(PsiElement element) {
+        PsiDirectory targetDirectory;
+        if (element instanceof PsiDirectory) {
+            targetDirectory = ((PsiDirectory) element).getParentDirectory();
+        }
+        else {
+            targetDirectory = PlatformPackageUtil.getDirectory(element);
+        }
+        targetDirectory = tryNotNullizeDirectory(element.getProject(), targetDirectory);
+        if (targetDirectory == null) {
+            return;
+        }
 
-		CopyFilesOrDirectoriesDialog dialog = new CopyFilesOrDirectoriesDialog(new PsiElement[]{element.getContainingFile()}, null, element.getProject(), true);
-		if(dialog.showAndGet())
-		{
-			String newName = dialog.getNewName();
-			doCopy((CSharpTypeDeclaration) element, newName, targetDirectory, true, true);
-		}
-	}
+        CopyFilesOrDirectoriesDialog dialog = new CopyFilesOrDirectoriesDialog(new PsiElement[]{element.getContainingFile()}, null, element.getProject(), true);
+        if (dialog.showAndGet()) {
+            String newName = dialog.getNewName();
+            doCopy((CSharpTypeDeclaration) element, newName, targetDirectory, true, true);
+        }
+    }
 
-	@RequiredReadAction
-	private static void doCopy(final CSharpTypeDeclaration target,
-							   @Nullable final String newName,
-							   final PsiDirectory targetDirectory,
-							   final boolean doClone,
-							   final boolean openInEditor)
-	{
-		Project project = targetDirectory.getProject();
+    @RequiredReadAction
+    private static void doCopy(final CSharpTypeDeclaration target,
+                               @Nullable final String newName,
+                               final PsiDirectory targetDirectory,
+                               final boolean doClone,
+                               final boolean openInEditor) {
+        Project project = targetDirectory.getProject();
 
-		PsiFile oldFile = targetDirectory.findFile(newName);
-		if(oldFile != null)
-		{
-			Messages.showErrorDialog(project, "File already exists", RefactoringBundle.message("error.title"));
-			return;
-		}
+        PsiFile oldFile = targetDirectory.findFile(newName);
+        if (oldFile != null) {
+            Messages.showErrorDialog(project, "File already exists", RefactoringBundle.message("error.title"));
+            return;
+        }
 
-		PsiFile containingFile = target.getContainingFile();
+        PsiFile containingFile = target.getContainingFile();
 
-		PsiFile copyFile = (PsiFile) containingFile.copy();
-		copyFile.setName(newName);
+        PsiFile copyFile = (PsiFile) containingFile.copy();
+        copyFile.setName(newName);
 
-		CSharpTypeDeclaration copy = PsiTreeUtil.findElementOfClassAtOffset(copyFile, target.getTextOffset(), CSharpTypeDeclaration.class, false);
+        CSharpTypeDeclaration copy = PsiTreeUtil.findElementOfClassAtOffset(copyFile, target.getTextOffset(), CSharpTypeDeclaration.class, false);
 
-		assert copy != null;
+        assert copy != null;
 
-		String oldTypeName = target.getName();
-		String copyTypeName = FileUtil.getNameWithoutExtension(newName);
-		if(!StringUtil.equals(oldTypeName, newName) && CSharpNameSuggesterUtil.isIdentifier(copyTypeName))
-		{
-			PsiElement typeIdentifier = copy.getNameIdentifier();
-			if(typeIdentifier != null)
-			{
-				typeIdentifier.replace(CSharpFileFactory.createIdentifier(project, newName));
-			}
+        String oldTypeName = target.getName();
+        String copyTypeName = FileUtil.getNameWithoutExtension(newName);
+        if (!StringUtil.equals(oldTypeName, newName) && CSharpNameSuggesterUtil.isIdentifier(copyTypeName)) {
+            PsiElement typeIdentifier = copy.getNameIdentifier();
+            if (typeIdentifier != null) {
+                typeIdentifier.replace(CSharpFileFactory.createIdentifier(project, newName));
+            }
 
-			for(DotNetNamedElement element : copy.getMembers())
-			{
-				if(element instanceof CSharpConstructorDeclaration)
-				{
-					PsiElement constructorIdentifier = ((CSharpConstructorDeclaration) element).getNameIdentifier();
-					if(constructorIdentifier != null)
-					{
-						constructorIdentifier.replace(CSharpFileFactory.createIdentifier(project, newName));
-					}
-				}
-			}
+            for (DotNetNamedElement element : copy.getMembers()) {
+                if (element instanceof CSharpConstructorDeclaration) {
+                    PsiElement constructorIdentifier = ((CSharpConstructorDeclaration) element).getNameIdentifier();
+                    if (constructorIdentifier != null) {
+                        constructorIdentifier.replace(CSharpFileFactory.createIdentifier(project, newName));
+                    }
+                }
+            }
 
-			List<CSharpReferenceExpression> referenceToChange = new ArrayList<>();
-			copy.accept(new CSharpRecursiveElementVisitor()
-			{
-				@Override
-				@RequiredReadAction
-				public void visitReferenceExpression(CSharpReferenceExpression expression)
-				{
-					super.visitReferenceExpression(expression);
+            List<CSharpReferenceExpression> referenceToChange = new ArrayList<>();
+            copy.accept(new CSharpRecursiveElementVisitor() {
+                @Override
+                @RequiredReadAction
+                public void visitReferenceExpression(CSharpReferenceExpression expression) {
+                    super.visitReferenceExpression(expression);
 
-					PsiElement resolveTarget = expression.resolve();
-					if(expression.kind() == CSharpReferenceExpression.ResolveToKind.THIS || expression.kind() == CSharpReferenceExpression.ResolveToKind.BASE)
-					{
-						return;
-					}
+                    PsiElement resolveTarget = expression.resolve();
+                    if (expression.kind() == CSharpReferenceExpression.ResolveToKind.THIS || expression.kind() == CSharpReferenceExpression.ResolveToKind.BASE) {
+                        return;
+                    }
 
-					if(target.isEquivalentTo(resolveTarget) || resolveTarget instanceof CSharpConstructorDeclaration && target.isEquivalentTo(resolveTarget.getParent()))
-					{
-						referenceToChange.add(expression);
-					}
-				}
-			});
+                    if (target.isEquivalentTo(resolveTarget) || resolveTarget instanceof CSharpConstructorDeclaration && target.isEquivalentTo(resolveTarget.getParent())) {
+                        referenceToChange.add(expression);
+                    }
+                }
+            });
 
-			for(CSharpReferenceExpression expression : referenceToChange)
-			{
-				expression.handleElementRename(copyTypeName);
-			}
-		}
+            for (CSharpReferenceExpression expression : referenceToChange) {
+                expression.handleElementRename(copyTypeName);
+            }
+        }
 
-		PsiFile file = WriteCommandAction.runWriteCommandAction(project, (Computable<PsiFile>) () ->
-		{
-			PsiFile psiFile = (PsiFile) targetDirectory.add(copyFile);
+        PsiFile file = WriteCommandAction.runWriteCommandAction(project, (Supplier<PsiFile>) () -> {
+            PsiFile psiFile = (PsiFile) targetDirectory.add(copyFile);
 
-			Module module = targetDirectory.getProject().getExtensionPoint(NewFileModuleResolver.class).computeSafeIfAny(it -> it.resolveModule(targetDirectory.getVirtualFile(), CSharpFileType.INSTANCE));
-			if(module != null)
-			{
-				ModuleRootManager manager = ModuleRootManager.getInstance(module);
-				ModifiableRootModel modifiableModel = manager.getModifiableModel();
-				modifiableModel.addContentEntry(psiFile.getVirtualFile());
-				modifiableModel.commit();
-			}
-			return psiFile;
-		});
+            Module module = targetDirectory.getProject().getExtensionPoint(NewFileModuleResolver.class).computeSafeIfAny(it -> it.resolveModule(targetDirectory.getVirtualFile(), CSharpFileType.INSTANCE));
+            if (module != null) {
+                ModuleRootManager manager = ModuleRootManager.getInstance(module);
+                ModifiableRootModel modifiableModel = manager.getModifiableModel();
+                modifiableModel.addContentEntry(psiFile.getVirtualFile());
+                modifiableModel.commit();
+            }
+            return psiFile;
+        });
 
-		CopyHandler.updateSelectionInActiveProjectView(file, project, doClone);
-		if(openInEditor)
-		{
-			if(!(file instanceof PsiBinaryFile))
-			{
-				EditorHelper.openInEditorAsync(file);
-				ToolWindowManager.getInstance(project).activateEditorComponent();
-			}
-		}
-	}
+        CopyHandler.updateSelectionInActiveProjectView(file, project, doClone);
+        if (openInEditor) {
+            if (!(file instanceof PsiBinaryFile)) {
+                EditorHelper.openInEditorAsync(file);
+                ToolWindowManager.getInstance(project).activateEditorComponent();
+            }
+        }
+    }
 
-	@Nullable
-	@RequiredReadAction
-	private static PsiDirectory tryNotNullizeDirectory(Project project, @Nullable PsiDirectory defaultTargetDirectory)
-	{
-		if(defaultTargetDirectory == null)
-		{
-			VirtualFile root = ArrayUtil.getFirstElement(ProjectRootManager.getInstance(project).getContentRoots());
-			if(root == null)
-			{
-				root = project.getBaseDir();
-			}
-			if(root == null)
-			{
-				root = VirtualFileUtil.getUserHomeDir();
-			}
-			defaultTargetDirectory = root != null ? PsiManager.getInstance(project).findDirectory(root) : null;
+    @Nullable
+    @RequiredReadAction
+    private static PsiDirectory tryNotNullizeDirectory(Project project, @Nullable PsiDirectory defaultTargetDirectory) {
+        if (defaultTargetDirectory == null) {
+            VirtualFile root = ArrayUtil.getFirstElement(ProjectRootManager.getInstance(project).getContentRoots());
+            if (root == null) {
+                root = project.getBaseDir();
+            }
+            if (root == null) {
+                root = VirtualFileUtil.getUserHomeDir();
+            }
+            defaultTargetDirectory = root != null ? PsiManager.getInstance(project).findDirectory(root) : null;
 
-			if(defaultTargetDirectory == null)
-			{
-				LOG.warn("No directory found for project: " + project.getName() + ", root: " + root);
-			}
-		}
-		return defaultTargetDirectory;
-	}
+            if (defaultTargetDirectory == null) {
+                LOG.warn("No directory found for project: " + project.getName() + ", root: " + root);
+            }
+        }
+        return defaultTargetDirectory;
+    }
 }
