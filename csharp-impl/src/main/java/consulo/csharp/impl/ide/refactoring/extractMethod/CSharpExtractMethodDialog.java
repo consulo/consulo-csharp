@@ -28,15 +28,19 @@ import consulo.dotnet.psi.DotNetLikeMethodDeclaration;
 import consulo.dotnet.psi.DotNetType;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
 import consulo.language.editor.refactoring.BaseRefactoringProcessor;
+import consulo.language.editor.refactoring.localize.RefactoringLocalize;
+import consulo.language.editor.ui.EditorBox;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.util.PsiTreeUtil;
+import consulo.localize.LocalizeValue;
 import consulo.platform.base.localize.CommonLocalize;
 import consulo.project.Project;
+import consulo.ui.Component;
 import consulo.ui.annotation.RequiredUIAccess;
-import consulo.ui.ex.awt.DialogWrapper;
+import consulo.ui.ex.dialog.action.DialogOkAction;
 import consulo.util.lang.StringUtil;
+import org.jspecify.annotations.Nullable;
 
-import javax.swing.*;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -45,7 +49,7 @@ import java.util.function.Predicate;
  * @since 2015-11-07
  */
 public class CSharpExtractMethodDialog extends CSharpChangeSignatureDialog {
-    private Predicate<DotNetLikeMethodDeclaration> myProcessor;
+    private final Predicate<DotNetLikeMethodDeclaration> myProcessor;
 
     public CSharpExtractMethodDialog(
         Project project,
@@ -56,10 +60,27 @@ public class CSharpExtractMethodDialog extends CSharpChangeSignatureDialog {
     ) {
         super(project, method, allowDelegation, defaultValueContext);
         myProcessor = processor;
+    }
 
-        setOKButtonText(CommonLocalize.buttonOk());
-        setTitle("Extract Method");
-        getRefactorAction().putValue(Action.NAME, CommonLocalize.buttonOk().get());
+    @Override
+    public LocalizeValue getTitle() {
+        return RefactoringLocalize.extractMethodTitle();
+    }
+
+    @Override
+    protected DialogOkAction createOkAction() {
+        return new DialogOkAction(CommonLocalize.buttonOk());
+    }
+
+    @Override
+    @RequiredUIAccess
+    protected Component createNorthComponent() {
+        Component component = super.createNorthComponent();
+        EditorBox nameBox = myNameBox;
+        if (nameBox != null) {
+            nameBox.addValueListener(event -> validateButtons());
+        }
+        return component;
     }
 
     @Override
@@ -101,7 +122,7 @@ public class CSharpExtractMethodDialog extends CSharpChangeSignatureDialog {
 
         myProcessor.test(builder);
 
-        close(DialogWrapper.OK_EXIT_CODE);
+        closeOKAction();
     }
 
     @Override
@@ -116,12 +137,13 @@ public class CSharpExtractMethodDialog extends CSharpChangeSignatureDialog {
 
     @Override
     @RequiredUIAccess
-    protected BaseRefactoringProcessor createRefactoringProcessor() {
+    protected @Nullable BaseRefactoringProcessor createRefactoringProcessor() {
         return null;
     }
 
     @Override
-    public JComponent getPreferredFocusedComponent() {
-        return myNameField;
+    @RequiredUIAccess
+    public @Nullable Component getPreferredFocusedComponent() {
+        return myNameBox;
     }
 }

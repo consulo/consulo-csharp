@@ -271,7 +271,7 @@ public class CSharpExtractMethodHandler implements RefactoringActionHandler {
             );
 
             return true;
-        }).show();
+        }).showAsync();
     }
 
     @RequiredReadAction

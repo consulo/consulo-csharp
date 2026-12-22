@@ -16,8 +16,6 @@
 package consulo.csharp.impl.ide.refactoring.changeSignature;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.colorScheme.EditorColorsManager;
-import consulo.colorScheme.EditorFontType;
 import consulo.csharp.impl.ide.highlight.check.impl.CS1547;
 import consulo.csharp.impl.ide.refactoring.util.CSharpNameSuggesterUtil;
 import consulo.csharp.lang.CSharpFileType;
@@ -28,48 +26,39 @@ import consulo.csharp.lang.impl.psi.source.resolve.type.CSharpTypeRefByQName;
 import consulo.csharp.lang.psi.CSharpAccessModifier;
 import consulo.csharp.lang.psi.CSharpMethodDeclaration;
 import consulo.csharp.lang.psi.CSharpModifier;
-import consulo.document.Document;
 import consulo.dotnet.DotNetTypes;
 import consulo.dotnet.psi.DotNetExpression;
 import consulo.dotnet.psi.DotNetLikeMethodDeclaration;
 import consulo.dotnet.psi.DotNetParameter;
 import consulo.dotnet.psi.DotNetType;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
-import consulo.ide.impl.idea.ui.TableColumnAnimator;
 import consulo.internal.dotnet.msil.decompiler.textBuilder.util.StubBlockUtil;
 import consulo.language.editor.refactoring.BaseRefactoringProcessor;
-import consulo.language.editor.refactoring.changeSignature.*;
+import consulo.language.editor.refactoring.changeSignature.CallerChooserBase;
+import consulo.language.editor.refactoring.changeSignature.ChangeSignatureDialogBase;
+import consulo.language.editor.refactoring.changeSignature.ChangeSignatureProcessorBase;
+import consulo.language.editor.refactoring.changeSignature.FormParameterRowEditor;
+import consulo.language.editor.refactoring.changeSignature.MethodDescriptor;
+import consulo.language.editor.refactoring.changeSignature.MethodNodeBase;
+import consulo.language.editor.refactoring.changeSignature.ParameterRowEditor;
+import consulo.language.editor.refactoring.localize.RefactoringLocalize;
 import consulo.language.editor.refactoring.ui.ComboBoxVisibilityPanel;
-import consulo.language.editor.refactoring.ui.JBListTableWitEditors;
-import consulo.language.editor.refactoring.ui.VisibilityPanelBase;
-import consulo.language.editor.ui.awt.EditorTextField;
+import consulo.language.editor.ui.EditorBox;
+import consulo.language.editor.ui.VisibilityPanelBase;
 import consulo.language.file.LanguageFileType;
 import consulo.language.psi.PsiCodeFragment;
-import consulo.language.psi.PsiDocumentManager;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.util.PsiTreeUtil;
+import consulo.localize.LocalizeValue;
 import consulo.project.Project;
+import consulo.ui.ComboBox;
 import consulo.ui.annotation.RequiredUIAccess;
-import consulo.ui.ex.awt.ComboBox;
-import consulo.ui.ex.awt.ListCellRendererWrapper;
-import consulo.ui.ex.awt.table.JBTableRow;
-import consulo.ui.ex.awt.table.JBTableRowEditor;
-import consulo.ui.ex.awt.table.TableView;
-import consulo.ui.ex.awt.tree.Tree;
-import consulo.ui.ex.awtUnsafe.TargetAWT;
 import consulo.usage.UsageInfo;
 import consulo.usage.UsageViewDescriptor;
 import consulo.util.lang.Comparing;
 import consulo.util.lang.StringUtil;
 import org.jspecify.annotations.Nullable;
 
-import javax.swing.*;
-import javax.swing.event.TableModelEvent;
-import javax.swing.event.TableModelListener;
-import javax.swing.table.TableColumn;
-import java.awt.*;
-import java.awt.event.ItemEvent;
-import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -79,9 +68,14 @@ import java.util.function.Consumer;
  * @author VISTALL
  * @since 2014-05-20
  */
-public class CSharpChangeSignatureDialog
-    extends ChangeSignatureDialogBase<CSharpParameterInfo, DotNetLikeMethodDeclaration, CSharpAccessModifier, CSharpMethodDescriptor,
-    CSharpParameterTableModelItem, CSharpParameterTableModel> {
+public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<
+    CSharpParameterInfo,
+    DotNetLikeMethodDeclaration,
+    CSharpAccessModifier,
+    CSharpMethodDescriptor,
+    CSharpParameterTableModelItem
+    > {
+
     public CSharpChangeSignatureDialog(
         Project project,
         CSharpMethodDescriptor method,
@@ -97,14 +91,25 @@ public class CSharpChangeSignatureDialog
     }
 
     @Override
-    protected CSharpParameterTableModel createParametersInfoModel(CSharpMethodDescriptor method) {
-        return new CSharpParameterTableModel(method, myDefaultValueContext, myDefaultValueContext);
+    protected CSharpParameterTableModelItem createItem(@Nullable CSharpParameterInfo parameter) {
+        CSharpParameterInfo info = parameter;
+        if (info == null) {
+            info = new CSharpParameterInfo(
+                "",
+                null,
+                new CSharpTypeRefByQName(myDefaultValueContext, DotNetTypes.System.Object),
+                getItems().size()
+            );
+        }
+        PsiCodeFragment typeFragment = CSharpFragmentFactory.createTypeFragment(myProject, info.getTypeText(), myDefaultValueContext);
+        PsiCodeFragment defaultValueFragment = CSharpFragmentFactory.createExpressionFragment(myProject, "", myDefaultValueContext);
+        return new CSharpParameterTableModelItem(info, typeFragment, defaultValueFragment);
     }
 
     @Override
     @RequiredUIAccess
     protected BaseRefactoringProcessor createRefactoringProcessor() {
-        CSharpChangeInfo changeInfo = generateChangeInfo();
+        CSharpChangeInfo changeInfo = generateChangeInfo(getFragmentText(myReturnTypeCodeFragment));
 
         return new ChangeSignatureProcessorBase(getProject(), changeInfo) {
             @Override
@@ -115,113 +120,42 @@ public class CSharpChangeSignatureDialog
     }
 
     @Override
-    protected boolean isListTableViewSupported() {
-        return true;
+    @RequiredUIAccess
+    protected ParameterRowEditor createRowEditor(CSharpParameterTableModelItem item) {
+        FormParameterRowEditor editor = new FormParameterRowEditor(myProject);
+
+        ComboBox.Builder<String> modifierBuilder = ComboBox.builder();
+        modifierBuilder.add("", LocalizeValue.empty());
+        for (CSharpModifier modifier : CSharpParameterInfo.ourParameterModifiers) {
+            modifierBuilder.add(modifier.getPresentableText(), LocalizeValue.of(modifier.getPresentableText()));
+        }
+        ComboBox<String> modifierComboBox = modifierBuilder.build();
+        CSharpModifier currentModifier = item.parameter.getModifier();
+        modifierComboBox.setValue(currentModifier == null ? "" : currentModifier.getPresentableText());
+        modifierComboBox.addValueListener(event -> editor.fireChanged());
+        editor.add(LocalizeValue.localizeTODO("Modifier:"), modifierComboBox);
+        editor.addCommitter(() -> item.parameter.setModifier(findParameterModifier(modifierComboBox.getValue())));
+
+        EditorBox typeBox = editor.addCodeFragment(RefactoringLocalize.columnNameType(), item.typeCodeFragment, getFileType());
+        editor.addCommitter(() -> item.parameter.setTypeText(getFragmentText(item.typeCodeFragment)));
+        editor.setPreferredFocusedComponent(typeBox);
+
+        editor.addText(RefactoringLocalize.columnNameName(), item.parameter.getName(), getFileType(), item.parameter::setName);
+
+        if (item.parameter.getOldIndex() == -1) {
+            editor.nextRow();
+            editor.addCodeFragment(LocalizeValue.localizeTODO("Argument value:"), item.defaultValueCodeFragment, getFileType());
+        }
+        return editor;
     }
 
-    @Nullable
-    @Override
-    protected JBTableRowEditor getTableEditor(final JTable t, final ParameterTableModelItemBase<CSharpParameterInfo> item) {
-        return new JBTableRowEditor() {
-            private EditorTextField myTypeEditor;
-            private EditorTextField myNameEditor;
-            private EditorTextField myDefaultValueEditor;
-            private ComboBox<CSharpModifier> myModifierComboBox;
-
-            @Override
-            public void prepareEditor(JTable table, int row) {
-                setLayout(new BorderLayout());
-
-                JPanel topPanel = new JPanel(new GridLayout(1, 3));
-                add(topPanel, BorderLayout.NORTH);
-
-                myModifierComboBox = new ComboBox<>();
-                myModifierComboBox.addItem(null);
-                for (CSharpModifier modifier : CSharpParameterInfo.ourParameterModifiers) {
-                    myModifierComboBox.addItem(modifier);
-                }
-                myModifierComboBox.addItemListener(e -> {
-                    if (e.getStateChange() == ItemEvent.SELECTED) {
-                        item.parameter.setModifier((CSharpModifier) myModifierComboBox.getSelectedItem());
-                        updateSignature();
-                    }
-                });
-                myModifierComboBox.setRenderer(new ListCellRendererWrapper<>() {
-                    @Override
-                    public void customize(JList list, CSharpModifier value, int index, boolean selected, boolean hasFocus) {
-                        setText(value == null ? "" : value.getPresentableText());
-                    }
-                });
-
-                myModifierComboBox.setSelectedItem(item.parameter.getModifier());
-
-                topPanel.add(createLabeledPanel("Modifier:", myModifierComboBox));
-
-                Document document = PsiDocumentManager.getInstance(getProject()).getDocument(item.typeCodeFragment);
-                myTypeEditor = new EditorTextField(document, getProject(), getFileType());
-                myTypeEditor.addDocumentListener(getSignatureUpdater());
-                myTypeEditor.setPreferredWidth(t.getWidth() / 2);
-                myTypeEditor.addDocumentListener(new RowEditorChangeListener(0));
-                topPanel.add(createLabeledPanel("Type:", myTypeEditor));
-
-                myNameEditor = new EditorTextField(item.parameter.getName(), getProject(), getFileType());
-                myNameEditor.addDocumentListener(getSignatureUpdater());
-                myNameEditor.addDocumentListener(new RowEditorChangeListener(1));
-                topPanel.add(createLabeledPanel("Name:", myNameEditor));
-
-                if (item.parameter.getOldIndex() == -1) {
-                    JPanel additionalPanel = new JPanel(new BorderLayout());
-                    Document doc = PsiDocumentManager.getInstance(getProject()).getDocument(item.defaultValueCodeFragment);
-                    myDefaultValueEditor = new EditorTextField(doc, getProject(), getFileType());
-                    myDefaultValueEditor.setPreferredWidth(t.getWidth() / 3);
-                    myDefaultValueEditor.addDocumentListener(new RowEditorChangeListener(2));
-                    additionalPanel.add(createLabeledPanel("Argument value:", myDefaultValueEditor), BorderLayout.EAST);
-
-                    add(additionalPanel, BorderLayout.SOUTH);
-                }
+    private static @Nullable CSharpModifier findParameterModifier(@Nullable String text) {
+        for (CSharpModifier modifier : CSharpParameterInfo.ourParameterModifiers) {
+            if (modifier.getPresentableText().equals(text)) {
+                return modifier;
             }
-
-            @Override
-            public JBTableRow getValue() {
-                return column -> switch (column) {
-                    case 0 -> item.typeCodeFragment;
-                    case 1 -> myNameEditor.getText().trim();
-                    case 2 -> item.defaultValueCodeFragment;
-                    case 3 -> myModifierComboBox.getSelectedItem();
-                    default -> null;
-                };
-            }
-
-            @Override
-            @RequiredReadAction
-            public JComponent getPreferredFocusedComponent() {
-                MouseEvent me = getMouseEvent();
-                if (me == null) {
-                    return myTypeEditor.getFocusTarget();
-                }
-                double x = me.getPoint().getX();
-                return x <= getTypesColumnWidth() ? myTypeEditor.getFocusTarget()
-                    : myDefaultValueEditor == null || x <= getNamesColumnWidth() ? myNameEditor.getFocusTarget()
-                    : myDefaultValueEditor.getFocusTarget();
-            }
-
-            @Override
-            public JComponent[] getFocusableComponents() {
-                List<JComponent> focusable = new ArrayList<>();
-                focusable.add(myTypeEditor.getFocusTarget());
-                focusable.add(myNameEditor.getFocusTarget());
-                if (myDefaultValueEditor != null) {
-                    focusable.add(myDefaultValueEditor.getFocusTarget());
-                }
-                focusable.add(myModifierComboBox);
-                return focusable.toArray(new JComponent[focusable.size()]);
-            }
-        };
-    }
-
-    @Override
-    protected boolean postponeValidation() {
-        return false;
+        }
+        return null;
     }
 
     @Override
@@ -230,11 +164,11 @@ public class CSharpChangeSignatureDialog
     }
 
     @Override
-    protected boolean isEmptyRow(ParameterTableModelItemBase<CSharpParameterInfo> row) {
-        if (!StringUtil.isEmpty(row.parameter.getName())) {
+    protected boolean isEmptyRow(CSharpParameterTableModelItem item) {
+        if (!StringUtil.isEmpty(item.parameter.getName())) {
             return false;
         }
-        if (!StringUtil.isEmpty(row.parameter.getTypeText())) {
+        if (!StringUtil.isEmpty(item.parameter.getTypeText())) {
             return false;
         }
         return true;
@@ -242,95 +176,31 @@ public class CSharpChangeSignatureDialog
 
     @Override
     @RequiredUIAccess
-    protected JComponent getRowPresentation(ParameterTableModelItemBase<CSharpParameterInfo> item, boolean selected, boolean focused) {
-        String typeText = item.typeCodeFragment.getText();
+    protected LocalizeValue getRowPresentation(CSharpParameterTableModelItem item) {
+        StringBuilder text = new StringBuilder();
         CSharpModifier modifier = item.parameter.getModifier();
-        String text = "";
         if (modifier != null) {
-            text = modifier.getPresentableText() + " ";
+            text.append(modifier.getPresentableText()).append(" ");
         }
-        String separator = StringUtil.repeatSymbol(' ', getTypesMaxLength() - typeText.length() + 1);
+        text.append(getFragmentText(item.typeCodeFragment)).append(" ").append(item.parameter.getName());
 
-        text += typeText + separator + item.parameter.getName();
-        String defaultValue = item.defaultValueCodeFragment.getText();
-        String tail = "";
-        if (StringUtil.isNotEmpty(defaultValue)) {
-            tail += " argument value = " + defaultValue;
+        String defaultValue = getFragmentText(item.defaultValueCodeFragment);
+        if (defaultValue.isEmpty()) {
+            return LocalizeValue.of(text.toString());
         }
-        if (!StringUtil.isEmpty(tail)) {
-            text += " //" + tail;
-        }
-        return JBListTableWitEditors.createEditorTextFieldPresentation(getProject(), getFileType(), " " + text, selected, focused);
-    }
-
-    @Override
-    protected void customizeParametersTable(TableView<CSharpParameterTableModelItem> table) {
-        final JTable t = table.getComponent();
-        final TableColumn defaultValue = t.getColumnModel().getColumn(2);
-        final TableColumn varArg = t.getColumnModel().getColumn(3);
-        t.removeColumn(defaultValue);
-        t.removeColumn(varArg);
-        t.getModel().addTableModelListener(new TableModelListener() {
-            @Override
-            public void tableChanged(TableModelEvent e) {
-                if (e.getType() == TableModelEvent.INSERT) {
-                    t.getModel().removeTableModelListener(this);
-                    TableColumnAnimator animator = new TableColumnAnimator(t);
-                    animator.setStep(48);
-                    animator.addColumn(defaultValue, (t.getWidth() - 48) / 3);
-                    animator.addColumn(varArg, 48);
-                    animator.startAndDoWhenDone(() -> t.editCellAt(t.getRowCount() - 1, 0));
-                    animator.start();
-                }
-            }
-        });
-    }
-
-    @RequiredReadAction
-    private int getTypesColumnWidth() {
-        return getColumnWidth(0);
-    }
-
-    @RequiredReadAction
-    private int getNamesColumnWidth() {
-        return getColumnWidth(1);
-    }
-
-    @RequiredReadAction
-    private int getTypesMaxLength() {
-        int len = 0;
-        for (ParameterTableModelItemBase<CSharpParameterInfo> item : myParametersTableModel.getItems()) {
-            String text = item.typeCodeFragment == null ? null : item.typeCodeFragment.getText();
-            len = Math.max(len, text == null ? 0 : text.length());
-        }
-        return len;
-    }
-
-    private int getNamesMaxLength() {
-        int len = 0;
-        for (ParameterTableModelItemBase<CSharpParameterInfo> item : myParametersTableModel.getItems()) {
-            String text = item.parameter.getName();
-            len = Math.max(len, text == null ? 0 : text.length());
-        }
-        return len;
-    }
-
-    @RequiredReadAction
-    private int getColumnWidth(int index) {
-        int letters = getTypesMaxLength() + (index == 0 ? 1 : getNamesMaxLength() + 2);
-        consulo.ui.font.Font font = EditorColorsManager.getInstance().getGlobalScheme().getFont(EditorFontType.PLAIN);
-
-        Font awtFont = TargetAWT.to(font);
-        awtFont = new Font(awtFont.getFontName(), awtFont.getStyle(), 12);
-        return letters * Toolkit.getDefaultToolkit().getFontMetrics(awtFont).stringWidth("W");
+        return LocalizeValue.join(
+            LocalizeValue.of(text.toString()),
+            LocalizeValue.localizeTODO(" // argument value = "),
+            LocalizeValue.of(defaultValue)
+        );
     }
 
     public DotNetLikeMethodDeclaration getMethodDeclaration() {
         return myMethod.getMethod();
     }
 
-    @RequiredUIAccess
-    private CSharpChangeInfo generateChangeInfo() {
+    @RequiredReadAction
+    private CSharpChangeInfo generateChangeInfo(String returnTypeText) {
         DotNetLikeMethodDeclaration methodDeclaration = getMethodDeclaration();
         String newName = null;
         if (myMethod.canChangeName()) {
@@ -342,9 +212,8 @@ public class CSharpChangeSignatureDialog
 
         String newReturnType = null;
         if (myMethod.canChangeReturnType() == MethodDescriptor.ReadWriteOption.ReadWrite) {
-            String returnType = myReturnTypeField.getText();
-            if (!Comparing.equal(typeText(methodDeclaration.getReturnTypeRef()), returnType)) {
-                newReturnType = returnType;
+            if (!Comparing.equal(typeText(methodDeclaration.getReturnTypeRef()), returnTypeText)) {
+                newReturnType = returnTypeText;
             }
         }
 
@@ -389,33 +258,33 @@ public class CSharpChangeSignatureDialog
     }
 
     @Override
-    @RequiredUIAccess
+    @RequiredReadAction
     public List<CSharpParameterInfo> getParameters() {
-        List<CSharpParameterInfo> result = new ArrayList<>(myParametersTableModel.getRowCount());
+        List<CSharpParameterTableModelItem> items = getItems();
+        List<CSharpParameterInfo> result = new ArrayList<>(items.size());
         int i = 0;
-        for (ParameterTableModelItemBase<CSharpParameterInfo> item : myParametersTableModel.getItems()) {
+        for (CSharpParameterTableModelItem item : items) {
             DotNetParameter parameter = item.parameter.getParameter();
             DotNetTypeRef typeRef = parameter == null
                 ? new CSharpTypeRefByQName(myDefaultValueContext, DotNetTypes.System.Object)
                 : parameter.toTypeRef(true);
 
-            CSharpParameterInfo e = new CSharpParameterInfo(item.parameter.getName(), item.parameter.getParameter(), typeRef, i++);
+            CSharpParameterInfo info = new CSharpParameterInfo(item.parameter.getName(), parameter, typeRef, i++);
 
             DotNetType type = PsiTreeUtil.getChildOfType(item.typeCodeFragment, DotNetType.class);
-            e.setTypeText(type == null ? "" : type.getText());
-            e.setModifier(item.parameter.getModifier());
-            e.setTypeRef(type == null ? null : type.toTypeRef());
+            info.setTypeText(type == null ? "" : type.getText());
+            info.setModifier(item.parameter.getModifier());
+            info.setTypeRef(type == null ? null : type.toTypeRef());
 
             DotNetExpression expression = PsiTreeUtil.getChildOfType(item.defaultValueCodeFragment, DotNetExpression.class);
-            e.setDefaultValue(expression == null ? "" : expression.getText());
+            info.setDefaultValue(expression == null ? "" : expression.getText());
 
-            result.add(e);
+            result.add(info);
         }
         return result;
     }
 
     @Override
-    @RequiredUIAccess
     protected PsiCodeFragment createReturnTypeCodeFragment() {
         String text = CSharpTypeRefPresentationUtil.buildShortText(myMethod.getMethod().getReturnTypeRef());
         CSharpFragmentFileImpl typeFragment = CSharpFragmentFactory.createTypeFragment(getProject(), text, myDefaultValueContext);
@@ -423,43 +292,42 @@ public class CSharpChangeSignatureDialog
         return typeFragment;
     }
 
-    @Nullable
     @Override
-    protected CallerChooserBase<DotNetLikeMethodDeclaration> createCallerChooser(
-        String title,
-        Tree treeToReuse,
+    protected @Nullable CallerChooserBase<DotNetLikeMethodDeclaration> createCallerChooser(
+        LocalizeValue title,
+        @Nullable MethodNodeBase<DotNetLikeMethodDeclaration> previousRoot,
         Consumer<Set<DotNetLikeMethodDeclaration>> callback
     ) {
         return null;
     }
 
-    @Nullable
     @Override
     @RequiredUIAccess
-    protected String validateAndCommitData() {
+    protected @Nullable LocalizeValue validateAndCommitData() {
         String methodName = getMethodName();
         if (StringUtil.isEmpty(methodName) || CSharpNameSuggesterUtil.isKeyword(methodName)) {
-            return "Bad method name";
+            return LocalizeValue.localizeTODO("Bad method name");
         }
 
         for (CSharpParameterInfo parameterInfo : getParameters()) {
             String name = parameterInfo.getName();
             if (StringUtil.isEmpty(name) || CSharpNameSuggesterUtil.isKeyword(name)) {
-                return "Bad parameter name";
+                return LocalizeValue.localizeTODO("Bad parameter name");
             }
 
             if (parameterInfo.getTypeRef() == null) {
-                return "Parameter '" + name + "' have bad type";
+                return LocalizeValue.localizeTODO("Parameter '" + name + "' have bad type");
             }
         }
         return null;
     }
 
     @Override
-    @RequiredUIAccess
+    @RequiredReadAction
     protected String calculateSignature() {
         DotNetLikeMethodDeclaration methodDeclaration = getMethodDeclaration();
-        CSharpChangeInfo sharpChangeInfo = generateChangeInfo();
+        PsiCodeFragment returnTypeFragment = myReturnTypeCodeFragment;
+        CSharpChangeInfo sharpChangeInfo = generateChangeInfo(returnTypeFragment == null ? "" : returnTypeFragment.getText().trim());
         CSharpAccessModifier newVisibility = sharpChangeInfo.getNewVisibility();
         StringBuilder builder = new StringBuilder();
         if (newVisibility != null) {
@@ -506,17 +374,13 @@ public class CSharpChangeSignatureDialog
     }
 
     @Override
+    @RequiredUIAccess
     protected VisibilityPanelBase<CSharpAccessModifier> createVisibilityControl() {
-        return new ComboBoxVisibilityPanel<>(CSharpAccessModifier.VALUES) {
-            @Override
-            protected ListCellRendererWrapper<CSharpAccessModifier> getRenderer() {
-                return new ListCellRendererWrapper<>() {
-                    @Override
-                    public void customize(JList list, CSharpAccessModifier value, int index, boolean selected, boolean hasFocus) {
-                        setText(value.getPresentableText());
-                    }
-                };
-            }
-        };
+        CSharpAccessModifier[] values = CSharpAccessModifier.VALUES;
+        LocalizeValue[] names = new LocalizeValue[values.length];
+        for (int i = 0; i < values.length; i++) {
+            names[i] = LocalizeValue.of(values[i].getPresentableText());
+        }
+        return new ComboBoxVisibilityPanel<>(values, names);
     }
 }

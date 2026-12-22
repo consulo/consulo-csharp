@@ -30,6 +30,7 @@ import consulo.project.Project;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.editor.refactoring.changeSignature.ChangeSignatureHandler;
+import consulo.ui.annotation.RequiredUIAccess;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -96,6 +97,7 @@ public class CSharpChangeSignatureHandler implements ChangeSignatureHandler
 	}
 
 	@Override
+	@RequiredUIAccess
 	public void invoke(
 			Project project, PsiElement[] elements, @Nullable DataContext dataContext)
 	{
@@ -108,7 +110,7 @@ public class CSharpChangeSignatureHandler implements ChangeSignatureHandler
 		DotNetLikeMethodDeclaration method = (DotNetLikeMethodDeclaration) element;
 		CSharpMethodDescriptor methodDescriptor = new CSharpMethodDescriptor(method);
 		CSharpChangeSignatureDialog dialog = new CSharpChangeSignatureDialog(project, methodDescriptor, false, element);
-		dialog.show();
+		dialog.showAsync();
 	}
 
 	@Nullable
