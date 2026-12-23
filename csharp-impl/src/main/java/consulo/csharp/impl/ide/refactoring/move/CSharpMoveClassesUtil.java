@@ -35,11 +35,14 @@ import consulo.language.psi.PsiFileSystemItem;
 import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
+import consulo.logging.Logger;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
 import consulo.util.lang.Couple;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
 /**
@@ -47,6 +50,7 @@ import java.util.function.Function;
  * @since 2019-07-20
  */
 public class CSharpMoveClassesUtil {
+    private static final Logger LOG = Logger.getInstance(CSharpMoveClassesUtil.class);
 
     @RequiredUIAccess
     public static void doMove(Project project, PsiElement[] elements, PsiElement[] targetElement, MoveCallback moveCallback) {
@@ -81,11 +85,27 @@ public class CSharpMoveClassesUtil {
         MoveCallback moveCallback,
         Function<PsiElement[], PsiElement[]> adjustElements
     ) {
-        PsiDirectory targetDirectory = MoveFilesOrDirectoriesUtil.resolveToDirectory(project, targetElement[0]);
-        if (targetElement[0] != null && targetDirectory == null) {
-            return;
-        }
+        MoveFilesOrDirectoriesUtil.resolveToDirectoryAsync(project, targetElement[0]).whenComplete((targetDirectory, error) -> {
+            if (error != null) {
+                LOG.error(error);
+                return;
+            }
+            if (targetElement[0] != null && targetDirectory == null) {
+                return;
+            }
+            showMoveDialog(project, elements, targetElement, moveCallback, adjustElements, targetDirectory);
+        });
+    }
 
+    @RequiredUIAccess
+    private static void showMoveDialog(
+        Project project,
+        PsiElement[] elements,
+        PsiElement[] targetElement,
+        MoveCallback moveCallback,
+        @Nullable Function<PsiElement[], PsiElement[]> adjustElements,
+        @Nullable PsiDirectory targetDirectory
+    ) {
         PsiElement[] newElements = adjustElements != null ? adjustElements.apply(elements) : elements;
 
         PsiDirectory initialTargetDirectory = MoveFilesOrDirectoriesUtil.getInitialTargetDirectory(targetDirectory, elements);
@@ -120,23 +140,16 @@ public class CSharpMoveClassesUtil {
 
         targetElement[0] = targetDirectory1;
 
-        try {
-            int[] choice = elements.length > 1 || elements[0] instanceof PsiDirectory ? new int[]{-1} : null;
-            List<PsiElement> els = new ArrayList<>();
-            for (PsiElement psiElement : newElements) {
-                if (psiElement instanceof PsiFile file) {
-                    if (CommonRefactoringUtil.checkFileExist(
-                        targetDirectory1,
-                        choice,
-                        file,
-                        file.getName(),
-                        RefactoringLocalize.commandNameMove()
-                    )) {
-                        continue;
-                    }
-                }
-                MoveFilesOrDirectoriesUtil.checkMove(psiElement, targetDirectory1);
-                els.add(psiElement);
+        int[] choice = elements.length > 1 || elements[0] instanceof PsiDirectory ? new int[]{-1} : null;
+        List<PsiElement> els = new ArrayList<>();
+        Iterator<PsiElement> toMove = Arrays.asList(newElements).iterator();
+        collectElementsToMove(project, toMove, targetDirectory1, choice, els).whenComplete((collected, error) -> {
+            if (error != null) {
+                LOG.error(error);
+                return;
+            }
+            if (!Boolean.TRUE.equals(collected)) {
+                return;
             }
             if (els.isEmpty()) {
                 callback.run();
@@ -152,6 +165,61 @@ public class CSharpMoveClassesUtil {
                 moveCallback,
                 callback
             ).run();
+        });
+    }
+
+    /**
+     * Collects the elements to move, asking about each file whose name is already taken in the target directory.
+     *
+     * @return {@code false} when an element cannot be moved there, after the error is shown
+     */
+    @RequiredUIAccess
+    private static CompletableFuture<Boolean> collectElementsToMove(
+        Project project,
+        Iterator<PsiElement> elements,
+        PsiDirectory targetDirectory,
+        int @Nullable [] choice,
+        List<PsiElement> collected
+    ) {
+        while (elements.hasNext()) {
+            PsiElement psiElement = elements.next();
+            CompletableFuture<Boolean> skip = psiElement instanceof PsiFile file
+                ? CommonRefactoringUtil.checkFileExistAsync(
+                    targetDirectory,
+                    choice,
+                    file,
+                    file.getName(),
+                    RefactoringLocalize.commandNameMove()
+                )
+                : CompletableFuture.completedFuture(Boolean.FALSE);
+            if (!skip.isDone() || skip.isCompletedExceptionally()) {
+                return skip.thenCompose(skipped -> {
+                    if (!addElementToMove(project, psiElement, targetDirectory, skipped, collected)) {
+                        return CompletableFuture.completedFuture(Boolean.FALSE);
+                    }
+                    return collectElementsToMove(project, elements, targetDirectory, choice, collected);
+                });
+            }
+            if (!addElementToMove(project, psiElement, targetDirectory, skip.join(), collected)) {
+                return CompletableFuture.completedFuture(Boolean.FALSE);
+            }
+        }
+        return CompletableFuture.completedFuture(Boolean.TRUE);
+    }
+
+    @RequiredUIAccess
+    private static boolean addElementToMove(
+        Project project,
+        PsiElement psiElement,
+        PsiDirectory targetDirectory,
+        boolean skipped,
+        List<PsiElement> collected
+    ) {
+        if (skipped) {
+            return true;
+        }
+        try {
+            MoveFilesOrDirectoriesUtil.checkMove(psiElement, targetDirectory);
         }
         catch (IncorrectOperationException e) {
             CommonRefactoringUtil.showErrorMessage(
@@ -160,9 +228,11 @@ public class CSharpMoveClassesUtil {
                 "refactoring.moveFile",
                 project
             );
+            return false;
         }
+        collected.add(psiElement);
+        return true;
     }
-
 
     /**
      * Return couple of elements.

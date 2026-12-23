@@ -87,16 +87,20 @@ public class CSharpCopyClassHandlerDelegate extends CopyHandlerDelegateBase {
         }
 
         Project project = defaultTargetDirectory != null ? defaultTargetDirectory.getProject() : typeDeclaration.getProject();
-        if (defaultTargetDirectory != null) {
-            defaultTargetDirectory = CopyFilesOrDirectoriesHandler.resolveDirectory(defaultTargetDirectory);
-            if (defaultTargetDirectory == null) {
-                return;
-            }
+        if (defaultTargetDirectory == null) {
+            doCopy(typeDeclaration, tryNotNullizeDirectory(project, null), project);
+            return;
         }
 
-        defaultTargetDirectory = tryNotNullizeDirectory(project, defaultTargetDirectory);
-
-        doCopy(typeDeclaration, defaultTargetDirectory, project);
+        CopyFilesOrDirectoriesHandler.resolveDirectoryAsync(defaultTargetDirectory).whenComplete((resolved, error) -> {
+            if (error != null) {
+                LOG.error(error);
+                return;
+            }
+            if (resolved != null) {
+                doCopy(typeDeclaration, tryNotNullizeDirectory(project, resolved), project);
+            }
+        });
     }
 
     @RequiredReadAction
