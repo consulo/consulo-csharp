@@ -101,20 +101,24 @@ public class CSharpCopyClassHandlerDelegate extends CopyHandlerDelegateBase {
 
     @RequiredReadAction
     private static void doCopy(CSharpTypeDeclaration typeDeclaration, @Nullable PsiDirectory defaultTargetDirectory, Project project) {
-        PsiDirectory targetDirectory;
-        String newName;
-        boolean openInEditor;
         VirtualFile virtualFile = PsiUtilCore.getVirtualFile(typeDeclaration);
         CopyFilesOrDirectoriesDialog dialog = new CopyFilesOrDirectoriesDialog(new PsiElement[]{typeDeclaration.getContainingFile()}, defaultTargetDirectory, project, false);
-        if (dialog.showAndGet()) {
-            newName = dialog.getNewName();
-            targetDirectory = dialog.getTargetDirectory();
-            openInEditor = dialog.openInEditor();
-        }
-        else {
-            return;
-        }
+        dialog.showAsync().whenComplete((copy, error) -> {
+            if (Boolean.TRUE.equals(copy)) {
+                copyTo(typeDeclaration, virtualFile, project, dialog.getNewName(), dialog.getTargetDirectory(), dialog.openInEditor());
+            }
+        });
+    }
 
+    @RequiredReadAction
+    private static void copyTo(
+        CSharpTypeDeclaration typeDeclaration,
+        VirtualFile virtualFile,
+        Project project,
+        @Nullable String newName,
+        @Nullable PsiDirectory targetDirectory,
+        boolean openInEditor
+    ) {
         if (targetDirectory != null) {
             PsiManager manager = PsiManager.getInstance(project);
             try {
@@ -148,11 +152,13 @@ public class CSharpCopyClassHandlerDelegate extends CopyHandlerDelegateBase {
             return;
         }
 
+        PsiDirectory cloneDirectory = targetDirectory;
         CopyFilesOrDirectoriesDialog dialog = new CopyFilesOrDirectoriesDialog(new PsiElement[]{element.getContainingFile()}, null, element.getProject(), true);
-        if (dialog.showAndGet()) {
-            String newName = dialog.getNewName();
-            doCopy((CSharpTypeDeclaration) element, newName, targetDirectory, true, true);
-        }
+        dialog.showAsync().whenComplete((copy, error) -> {
+            if (Boolean.TRUE.equals(copy)) {
+                doCopy((CSharpTypeDeclaration) element, dialog.getNewName(), cloneDirectory, true, true);
+            }
+        });
     }
 
     @RequiredReadAction
