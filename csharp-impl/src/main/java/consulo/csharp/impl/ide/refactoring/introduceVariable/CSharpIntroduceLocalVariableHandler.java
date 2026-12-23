@@ -44,7 +44,8 @@ import consulo.language.editor.WriteCommandAction;
 import consulo.language.editor.refactoring.RefactoringBundle;
 import consulo.document.util.TextRange;
 import consulo.language.editor.refactoring.introduce.inplace.InplaceVariableIntroducer;
-import consulo.language.editor.refactoring.rename.inplace.TemplateSettingsInlay;
+import consulo.language.editor.refactoring.rename.inplace.SelectableInlayPresentation;
+import consulo.language.editor.refactoring.rename.inplace.TemplateInlayUtil;
 import consulo.language.editor.template.TemplateManager;
 import consulo.language.editor.template.TemplateState;
 import consulo.language.psi.PsiDocumentManager;
@@ -157,16 +158,31 @@ public class CSharpIntroduceLocalVariableHandler extends CSharpIntroduceHandler
 			protected void afterTemplateStart()
 			{
 				super.afterTemplateStart();
+				TemplateState templateState = TemplateManager.getInstance(myProject).getTemplateState(myEditor);
+				if(templateState == null)
+				{
+					return;
+				}
+
+				TextRange currentVariableRange = templateState.getCurrentVariableRange();
+				if(currentVariableRange == null)
+				{
+					return;
+				}
+
 				if(!hasOptions())
 				{
 					return;
 				}
-				TemplateState templateState = TemplateManager.getInstance(myProject).getTemplateState(myEditor);
-				TextRange range = templateState == null ? null : templateState.getCurrentVariableRange();
-				if(range != null)
-				{
-					TemplateSettingsInlay.create(templateState, range.getEndOffset(), this::createOptions);
-				}
+
+				SelectableInlayPresentation presentation = TemplateInlayUtil.createSettingsPresentation(templateState.getEditor());
+				TemplateInlayUtil.SelectableTemplateElement templateElement = new TemplateInlayUtil.SelectableTemplateElement(presentation);
+				TemplateInlayUtil.createNavigatableButtonWithPopup(templateState,
+						currentVariableRange.getEndOffset(),
+						presentation,
+						createOptions(),
+						templateElement,
+						false);
 			}
 
 			@RequiredUIAccess
