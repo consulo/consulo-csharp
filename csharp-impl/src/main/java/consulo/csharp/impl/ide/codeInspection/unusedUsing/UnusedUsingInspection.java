@@ -22,7 +22,6 @@ import consulo.csharp.impl.ide.codeInspection.CSharpGeneralLocalInspection;
 import consulo.csharp.lang.impl.ide.codeInspection.unusedUsing.UnusedUsingVisitor;
 import consulo.csharp.lang.psi.CSharpUsingListChild;
 import consulo.csharp.lang.psi.CSharpUsingNamespaceStatement;
-import consulo.language.editor.WriteCommandAction;
 import consulo.language.editor.inspection.LocalInspectionToolSession;
 import consulo.language.editor.inspection.LocalQuickFixOnPsiElement;
 import consulo.language.editor.inspection.ProblemHighlightType;
@@ -54,13 +53,8 @@ public class UnusedUsingInspection extends CSharpGeneralLocalInspection {
         }
 
         @Override
-        public void invoke(Project project, PsiFile psiFile, final PsiElement element, PsiElement element2) {
-            new WriteCommandAction.Simple<Object>(project, psiFile) {
-                @Override
-                protected void run() throws Throwable {
-                    element.delete();
-                }
-            }.execute();
+        public void invoke(Project project, PsiFile psiFile, PsiElement element, PsiElement element2) {
+            element.delete();
         }
     }
 

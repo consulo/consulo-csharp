@@ -16,7 +16,6 @@
 
 package consulo.csharp.impl.ide.codeInsight.actions;
 
-import consulo.application.Result;
 import consulo.codeEditor.Editor;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.impl.psi.source.CSharpExpressionStatementImpl;
@@ -25,7 +24,6 @@ import consulo.csharp.lang.impl.psi.source.resolve.util.CSharpMethodImplUtil;
 import consulo.csharp.lang.psi.CSharpReferenceExpression;
 import consulo.csharp.lang.psi.CSharpTypeDeclaration;
 import consulo.dotnet.psi.DotNetExpression;
-import consulo.language.editor.WriteCommandAction;
 import consulo.language.editor.intention.PsiElementBaseIntentionAction;
 import consulo.language.editor.intention.SyntheticIntentionAction;
 import consulo.language.psi.PsiElement;
@@ -52,7 +50,7 @@ public class ConvertToNormalCallFix extends PsiElementBaseIntentionAction implem
 
   @Override
   public void invoke(Project project, Editor editor, PsiElement element) throws IncorrectOperationException {
-    final CSharpMethodCallExpressionImpl callExpression = PsiTreeUtil.getParentOfType(element, CSharpMethodCallExpressionImpl.class);
+    CSharpMethodCallExpressionImpl callExpression = PsiTreeUtil.getParentOfType(element, CSharpMethodCallExpressionImpl.class);
     assert callExpression != null;
     CSharpReferenceExpression referenceExpression = (CSharpReferenceExpression)callExpression.getCallExpression();
 
@@ -64,7 +62,7 @@ public class ConvertToNormalCallFix extends PsiElementBaseIntentionAction implem
       return;
     }
 
-    final StringBuilder builder = new StringBuilder();
+    StringBuilder builder = new StringBuilder();
 
     CSharpTypeDeclaration parentTypeOfMethod = (CSharpTypeDeclaration)resolve.getParent();
 
@@ -85,16 +83,9 @@ public class ConvertToNormalCallFix extends PsiElementBaseIntentionAction implem
     builder.append(StringUtil.join(elements, element1 -> element1.getText(), ", "));
     builder.append(")");
 
-    new WriteCommandAction<Object>(project, getText().get(), element.getContainingFile()) {
-      @Override
-      protected void run(Result<Object> objectResult) throws Throwable {
-        CSharpExpressionStatementImpl statement = (CSharpExpressionStatementImpl)CSharpFileFactory.createStatement(callExpression
-                                                                                                                     .getProject(),
-                                                                                                                   builder.toString());
+    CSharpExpressionStatementImpl statement = (CSharpExpressionStatementImpl)CSharpFileFactory.createStatement(project, builder.toString());
 
-        callExpression.replace(statement.getExpression());
-      }
-    }.execute();
+    callExpression.replace(statement.getExpression());
   }
 
   @Override

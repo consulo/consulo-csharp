@@ -31,7 +31,6 @@ import consulo.csharp.lang.psi.CSharpUserType;
 import consulo.dotnet.psi.DotNetExpression;
 import consulo.dotnet.psi.DotNetType;
 import consulo.language.ast.IElementType;
-import consulo.language.editor.WriteCommandAction;
 import consulo.language.editor.inspection.LocalQuickFixOnPsiElement;
 import consulo.language.editor.inspection.ProblemsHolder;
 import consulo.language.editor.rawHighlight.HighlightDisplayLevel;
@@ -51,7 +50,8 @@ import java.util.Map;
 @ExtensionImpl
 public class LanguageKeywordUsageInspection extends CSharpGeneralLocalInspection {
     public static class ReplaceByKeywordFix extends LocalQuickFixOnPsiElement {
-        private IElementType myKeywordElementType;
+        @SafeFieldForPreview
+        private final IElementType myKeywordElementType;
 
         public ReplaceByKeywordFix(PsiElement element, IElementType keywordElementType) {
             super(element);
@@ -64,31 +64,26 @@ public class LanguageKeywordUsageInspection extends CSharpGeneralLocalInspection
         }
 
         @Override
-        public void invoke(final Project project, PsiFile file, final PsiElement startElement, PsiElement endElement) {
-            new WriteCommandAction.Simple<Object>(project, file) {
-                @Override
-                @RequiredWriteAction
-                protected void run() throws Throwable {
-                    CSharpReferenceExpression refExpression = (CSharpReferenceExpression) startElement.getParent();
+        @RequiredWriteAction
+        public void invoke(Project project, PsiFile file, PsiElement startElement, PsiElement endElement) {
+            CSharpReferenceExpression refExpression = (CSharpReferenceExpression) startElement.getParent();
 
-                    PsiElement parent = refExpression.getParent();
-                    String text = CSharpCompletionUtil.textOfKeyword(myKeywordElementType);
+            PsiElement parent = refExpression.getParent();
+            String text = CSharpCompletionUtil.textOfKeyword(myKeywordElementType);
 
-                    if (parent instanceof CSharpUserType) {
-                        DotNetType stubType = CSharpFileFactory.createMaybeStubType(project, text, (DotNetType) parent);
-                        parent.replace(stubType);
-                    }
-                    else {
-                        // hack due simple keyword parsed not as expression
-                        CSharpReferenceExpression expression = (CSharpReferenceExpression) CSharpFileFactory.createExpression(project, text + ".call");
+            if (parent instanceof CSharpUserType) {
+                DotNetType stubType = CSharpFileFactory.createMaybeStubType(project, text, (DotNetType) parent);
+                parent.replace(stubType);
+            }
+            else {
+                // hack due simple keyword parsed not as expression
+                CSharpReferenceExpression expression = (CSharpReferenceExpression) CSharpFileFactory.createExpression(project, text + ".call");
 
-                        DotNetExpression qualifier = expression.getQualifier();
-                        assert qualifier != null;
+                DotNetExpression qualifier = expression.getQualifier();
+                assert qualifier != null;
 
-                        refExpression.replace(qualifier);
-                    }
-                }
-            }.execute();
+                refExpression.replace(qualifier);
+            }
         }
     }
 

@@ -54,6 +54,11 @@ public class IntroduceLocalVariableIntention extends BaseRefactoringIntentionAct
   }
 
   @Override
+  public boolean startInWriteAction() {
+    return false;
+  }
+
+  @Override
   @RequiredUIAccess
   public boolean isAvailable(Project project, Editor editor, PsiElement psi) {
     CSharpExpressionStatementImpl exprStmt = PsiTreeUtil.getParentOfType(psi, CSharpExpressionStatementImpl.class);

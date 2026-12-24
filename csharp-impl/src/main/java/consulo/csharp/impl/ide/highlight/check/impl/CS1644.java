@@ -37,8 +37,10 @@ import consulo.language.ast.IElementType;
 import consulo.language.ast.TokenSet;
 import consulo.language.editor.intention.PsiElementBaseIntentionAction;
 import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.editor.rawHighlight.HighlightInfoType;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiFile;
 import consulo.language.psi.util.PsiTreeUtil;
 import consulo.language.util.IncorrectOperationException;
 import consulo.language.util.ModuleUtilCore;
@@ -83,6 +85,12 @@ public class CS1644 extends CompilerCheck<PsiElement> {
             mutable.setLanguageVersion(myLanguageVersion);
 
             modifiableModel.commit();
+        }
+
+        @Override
+        @RequiredReadAction
+        public IntentionPreviewInfo generatePreview(Project project, Editor editor, PsiFile psiFile) {
+            return IntentionPreviewInfo.EMPTY;
         }
 
         @Override

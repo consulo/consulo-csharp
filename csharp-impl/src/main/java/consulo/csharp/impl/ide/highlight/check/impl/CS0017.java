@@ -31,7 +31,9 @@ import consulo.dotnet.psi.DotNetRunUtil;
 import consulo.dotnet.psi.DotNetTypeDeclaration;
 import consulo.language.editor.intention.PsiElementBaseIntentionAction;
 import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiFile;
 import consulo.language.util.IncorrectOperationException;
 import consulo.language.util.ModuleUtilCore;
 import consulo.localize.LocalizeValue;
@@ -73,6 +75,12 @@ public class CS0017 extends CompilerCheck<CSharpMethodDeclaration> {
       mutable.setMainType(myVmQName);
 
       modifiableModel.commit();
+    }
+
+    @Override
+    @RequiredReadAction
+    public IntentionPreviewInfo generatePreview(Project project, Editor editor, PsiFile psiFile) {
+      return IntentionPreviewInfo.EMPTY;
     }
 
     @Override
