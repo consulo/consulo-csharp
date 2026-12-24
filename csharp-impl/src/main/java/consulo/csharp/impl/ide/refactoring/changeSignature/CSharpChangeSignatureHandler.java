@@ -85,7 +85,6 @@ public class CSharpChangeSignatureHandler implements ChangeSignatureHandler
 					return maybeMethod;
 				}
 			}
-			return parent;
 		}
 		return null;
 	}
