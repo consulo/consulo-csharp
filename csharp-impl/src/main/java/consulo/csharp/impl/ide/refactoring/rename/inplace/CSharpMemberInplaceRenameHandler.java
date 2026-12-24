@@ -20,8 +20,6 @@ import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.codeEditor.Editor;
 import consulo.csharp.lang.psi.CSharpNamedElement;
-import consulo.language.editor.completion.lookup.LookupManager;
-import consulo.language.editor.refactoring.RefactoringSupportProvider;
 import consulo.language.editor.refactoring.rename.inplace.MemberInplaceRenameHandler;
 import consulo.language.editor.refactoring.rename.inplace.MemberInplaceRenamer;
 import consulo.language.psi.PsiElement;
@@ -41,14 +39,15 @@ public class CSharpMemberInplaceRenameHandler extends MemberInplaceRenameHandler
 	@RequiredReadAction
 	protected boolean isAvailable(PsiElement element, Editor editor, PsiFile file)
 	{
-		final PsiElement nameSuggestionContext = file.findElementAt(editor.getCaretModel().getOffset());
-		if(element == null && LookupManager.getActiveLookup(editor) != null)
+		if(!super.isAvailable(element, editor, file))
 		{
-			element = PsiTreeUtil.getParentOfType(nameSuggestionContext, PsiNamedElement.class);
+			return false;
 		}
-		final RefactoringSupportProvider supportProvider = element != null ? RefactoringSupportProvider.forLanguage(element.getLanguage()) : null;
-		return editor.getSettings().isVariableInplaceRenameEnabled() && supportProvider != null && supportProvider.isMemberInplaceRenameAvailable(element, nameSuggestionContext) && element
-				instanceof CSharpNamedElement;
+		// without an element the super class has taken the named element under the caret
+		PsiElement renamed = element != null
+			? element
+			: PsiTreeUtil.getParentOfType(file.findElementAt(editor.getCaretModel().getOffset()), PsiNamedElement.class);
+		return renamed instanceof CSharpNamedElement;
 	}
 
 	@Override

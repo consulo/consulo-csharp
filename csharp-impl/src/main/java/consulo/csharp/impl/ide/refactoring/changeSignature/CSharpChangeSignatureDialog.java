@@ -53,8 +53,6 @@ import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.ui.ComboBox;
 import consulo.ui.annotation.RequiredUIAccess;
-import consulo.usage.UsageInfo;
-import consulo.usage.UsageViewDescriptor;
 import consulo.util.lang.Comparing;
 import consulo.util.lang.StringUtil;
 import org.jspecify.annotations.Nullable;
@@ -112,10 +110,6 @@ public class CSharpChangeSignatureDialog extends ChangeSignatureDialogBase<
         CSharpChangeInfo changeInfo = generateChangeInfo(getFragmentText(myReturnTypeCodeFragment));
 
         return new ChangeSignatureProcessorBase(getProject(), changeInfo) {
-            @Override
-            protected UsageViewDescriptor createUsageViewDescriptor(UsageInfo[] usages) {
-                return new ChangeSignatureViewDescriptor(myMethod.getMethod());
-            }
         };
     }
 

@@ -24,9 +24,11 @@ import consulo.csharp.lang.psi.CSharpTypeDeclaration;
 import consulo.dataContext.DataContext;
 import consulo.language.editor.refactoring.move.MoveCallback;
 import consulo.language.editor.refactoring.move.MoveHandlerDelegate;
+import consulo.language.editor.refactoring.move.fileOrDirectory.MoveFilesOrDirectoriesUtil;
 import consulo.language.psi.PsiDirectory;
 import consulo.language.psi.PsiElement;
 import consulo.project.Project;
+import consulo.ui.annotation.RequiredUIAccess;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -81,8 +83,29 @@ public class CSharpMoveHandlerDelegate extends MoveHandlerDelegate
 	}
 
 	@Override
+	@RequiredUIAccess
 	public void doMove(Project project, PsiElement[] elements, @Nullable PsiElement targetContainer, @Nullable MoveCallback callback)
 	{
-		CSharpMoveClassesUtil.doMove(project, adjustForMove(project, elements, targetContainer), new PsiElement[]{targetContainer}, callback);
+		MoveFilesOrDirectoriesUtil.doMove(
+			project,
+			adjustForMove(project, elements, targetContainer),
+			new PsiElement[]{targetContainer},
+			callback,
+			CSharpMoveHandlerDelegate::typesToFiles
+		);
+	}
+
+	/**
+	 * A type is moved together with its file.
+	 */
+	private static PsiElement[] typesToFiles(PsiElement[] elements)
+	{
+		PsiElement[] files = new PsiElement[elements.length];
+		for(int i = 0; i < elements.length; i++)
+		{
+			PsiElement element = elements[i];
+			files[i] = element instanceof CSharpTypeDeclaration ? element.getContainingFile() : element;
+		}
+		return files;
 	}
 }

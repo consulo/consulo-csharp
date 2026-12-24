@@ -18,25 +18,16 @@ package consulo.csharp.impl.ide.codeInspection.matchNamespace;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
-import consulo.csharp.impl.ide.refactoring.move.CSharpClassesMoveProcessor;
 import consulo.csharp.impl.ide.refactoring.move.CSharpMoveClassesUtil;
 import consulo.csharp.lang.psi.CSharpNamespaceProvider;
-import consulo.dotnet.psi.DotNetNamedElement;
 import consulo.language.editor.refactoring.BaseRefactoringProcessor;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiReference;
-import consulo.language.psi.search.ReferencesSearch;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.usage.UsageInfo;
 import consulo.usage.UsageViewDescriptor;
-import consulo.util.lang.Couple;
 
 import org.jspecify.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
 
 /**
  * @author VISTALL
@@ -87,18 +78,7 @@ public class ChangeNamespaceProcessor extends BaseRefactoringProcessor {
     @Override
     @RequiredReadAction
     protected UsageInfo[] findUsages() {
-        List<UsageInfo> result = new ArrayList<>();
-        Set<Couple<DotNetNamedElement>> children = CSharpMoveClassesUtil.findTypesAndNamespaces(myNamespaceProvider);
-
-        for (Couple<DotNetNamedElement> couple : children) {
-            DotNetNamedElement second = couple.getSecond();
-
-            for (PsiReference reference : ReferencesSearch.search(second, CSharpClassesMoveProcessor.mapScope(second))) {
-                result.add(new CSharpClassesMoveProcessor.MyUsageInfo(reference.getElement(), couple, reference));
-            }
-        }
-
-        return result.toArray(new UsageInfo[result.size()]);
+        return CSharpMoveClassesUtil.findUsages(myNamespaceProvider).toArray(UsageInfo.EMPTY_ARRAY);
     }
 
     @Override
@@ -106,7 +86,7 @@ public class ChangeNamespaceProcessor extends BaseRefactoringProcessor {
     protected void performRefactoring(UsageInfo[] usages) {
         myNamespaceProvider.setNamespace(myExpectedNamespace);
 
-        CSharpClassesMoveProcessor.retargetUsages(usages);
+        CSharpMoveClassesUtil.retargetUsages(usages);
     }
 
     @Override
