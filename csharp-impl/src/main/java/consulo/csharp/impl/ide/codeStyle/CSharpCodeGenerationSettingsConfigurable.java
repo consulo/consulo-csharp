@@ -19,15 +19,12 @@ package consulo.csharp.impl.ide.codeStyle;
 import consulo.application.localize.ApplicationLocalize;
 import consulo.configurable.Configurable;
 import consulo.configurable.ConfigurationException;
-import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
 import consulo.disposer.Disposable;
-import consulo.ide.impl.idea.application.options.codeStyle.CommenterForm;
 import consulo.language.codeStyle.CodeStyleSettings;
 import consulo.localize.LocalizeValue;
 import consulo.ui.Component;
 import consulo.ui.annotation.RequiredUIAccess;
-import consulo.ui.ex.awt.VerticalFlowLayout;
 import consulo.ui.ex.awtUnsafe.TargetAWT;
 import org.jspecify.annotations.Nullable;
 
@@ -50,9 +47,6 @@ public class CSharpCodeGenerationSettingsConfigurable implements Configurable
 	private JTextField myStaticPropertySuffixField;
 	private JCheckBox myUseLanguageKeywordsCheckBox;
 	private JPanel myRoot;
-	private JPanel myAdditionalRootPanel;
-
-	private CommenterForm myCommenterForm;
 
 	public CSharpCodeGenerationSettingsConfigurable(CodeStyleSettings settings)
 	{
@@ -87,7 +81,6 @@ public class CSharpCodeGenerationSettingsConfigurable implements Configurable
 		isModified |= isModified(myPropertySuffixField, mySettings.PROPERTY_SUFFIX);
 		isModified |= isModified(myStaticPropertySuffixField, mySettings.STATIC_PROPERTY_SUFFIX);
 		isModified |= myUseLanguageKeywordsCheckBox.isSelected() != mySettings.USE_LANGUAGE_DATA_TYPES;
-		isModified |= myCommenterForm.isModified(mySettings.getContainer());
 		return isModified;
 	}
 
@@ -110,7 +103,6 @@ public class CSharpCodeGenerationSettingsConfigurable implements Configurable
 		mySettings.PROPERTY_SUFFIX = myPropertySuffixField.getText().trim();
 		mySettings.STATIC_PROPERTY_SUFFIX = myStaticPropertySuffixField.getText().trim();
 		mySettings.USE_LANGUAGE_DATA_TYPES = myUseLanguageKeywordsCheckBox.isSelected();
-		myCommenterForm.apply(mySettings.getContainer());
 	}
 
 	@RequiredUIAccess
@@ -127,14 +119,5 @@ public class CSharpCodeGenerationSettingsConfigurable implements Configurable
 		myPropertySuffixField.setText(mySettings.PROPERTY_SUFFIX);
 		myStaticPropertySuffixField.setText(mySettings.STATIC_PROPERTY_SUFFIX);
 		myUseLanguageKeywordsCheckBox.setSelected(mySettings.USE_LANGUAGE_DATA_TYPES);
-		myCommenterForm.reset(mySettings.getContainer());
-	}
-
-	private void createUIComponents()
-	{
-		myAdditionalRootPanel = new JPanel(new VerticalFlowLayout());
-
-		myCommenterForm = new CommenterForm(CSharpLanguage.INSTANCE);
-		myAdditionalRootPanel.add(myCommenterForm.getCommenterPanel());
 	}
 }
