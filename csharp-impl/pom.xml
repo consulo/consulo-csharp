@@ -96,7 +96,7 @@
         </dependency>
         <dependency>
             <groupId>consulo</groupId>
-            <artifactId>consulo-language-code-style-ui-api</artifactId>
+            <artifactId>consulo-language-code-style-api</artifactId>
             <version>${project.version}</version>
             <scope>provided</scope>
         </dependency>

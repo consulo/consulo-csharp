@@ -21,7 +21,7 @@ import consulo.annotation.access.RequiredWriteAction;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.csharp.impl.ide.codeInspection.CSharpGeneralLocalInspection;
 import consulo.csharp.impl.ide.completion.CSharpCompletionUtil;
-import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
+import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationStyle;
 import consulo.csharp.lang.impl.psi.CSharpElementVisitor;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.impl.psi.source.CSharpNativeTypeImplUtil;
@@ -136,8 +136,7 @@ public class LanguageKeywordUsageInspection extends CSharpGeneralLocalInspection
 
     @Override
     public PsiElementVisitor buildVisitor(ProblemsHolder holder, boolean isOnTheFly) {
-        CSharpCodeGenerationSettings settings = CSharpCodeGenerationSettings.getInstance(holder.getProject());
-        if (!settings.USE_LANGUAGE_DATA_TYPES) {
+        if (!CSharpCodeGenerationStyle.of(holder.getFile()).get(CSharpCodeGenerationStyle.USE_LANGUAGE_DATA_TYPES)) {
             return new PsiElementVisitor() {
             };
         }

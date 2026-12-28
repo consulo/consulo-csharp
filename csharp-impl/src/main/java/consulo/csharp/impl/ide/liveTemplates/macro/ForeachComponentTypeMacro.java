@@ -17,7 +17,7 @@ package consulo.csharp.impl.ide.liveTemplates.macro;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
+import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationStyle;
 import consulo.csharp.lang.impl.psi.CSharpTypeRefPresentationUtil;
 import consulo.csharp.lang.impl.psi.fragment.CSharpFragmentFactory;
 import consulo.csharp.lang.impl.psi.fragment.CSharpFragmentFileImpl;
@@ -81,7 +81,7 @@ public class ForeachComponentTypeMacro extends Macro {
         List<LookupElement> list = new SmartList<>();
 
         boolean useVarForExtractLocalVariable =
-            CSharpCodeGenerationSettings.getInstance(context.getProject()).USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE;
+            CSharpCodeGenerationStyle.of(context.getProject()).get(CSharpCodeGenerationStyle.USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE);
         boolean varSupported =
             CSharpModuleUtil.findLanguageVersion(context.getPsiElementAtStartOffset()).isAtLeast(CSharpLanguageVersion._2_0);
 

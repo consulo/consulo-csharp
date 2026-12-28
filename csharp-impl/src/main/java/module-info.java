@@ -12,7 +12,7 @@ open module consulo.csharp
     requires consulo.ide.impl;
     requires consulo.ide.api;
     requires consulo.language.editor.refactoring.api;
-    requires consulo.language.code.style.ui.api;
+    requires consulo.language.code.style.api;
     requires consulo.file.editor.api;
     requires consulo.file.template.api;
     requires consulo.ui.ex.api;

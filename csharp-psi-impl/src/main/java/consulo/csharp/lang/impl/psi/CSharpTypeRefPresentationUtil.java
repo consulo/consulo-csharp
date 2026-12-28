@@ -16,7 +16,7 @@
 package consulo.csharp.lang.impl.psi;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
+import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationStyle;
 import consulo.csharp.lang.impl.psi.source.resolve.type.*;
 import consulo.dotnet.DotNetTypes;
 import consulo.dotnet.psi.DotNetGenericParameter;
@@ -261,7 +261,7 @@ public class CSharpTypeRefPresentationUtil {
                     String name = qElem.getName();
 
                     String typeAsKeyword = BitUtil.isSet(flags, FORCE_TYPE_KEYWORD)
-                        || CSharpCodeGenerationSettings.getInstance(typeRef.getProject()).USE_LANGUAGE_DATA_TYPES
+                        || CSharpCodeGenerationStyle.of(typeRef.getProject()).get(CSharpCodeGenerationStyle.USE_LANGUAGE_DATA_TYPES)
                         ? ourTypesAsKeywords.get(qName)
                         : null;
 

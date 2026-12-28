@@ -29,7 +29,7 @@ import consulo.csharp.impl.ide.completion.util.SpaceInsertHandler;
 import consulo.csharp.impl.ide.completion.weigher.CSharpInheritCompletionWeigher;
 import consulo.csharp.impl.ide.refactoring.util.CSharpNameSuggesterUtil;
 import consulo.csharp.lang.CSharpLanguage;
-import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
+import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationStyle;
 import consulo.csharp.lang.impl.psi.CSharpTypeRefPresentationUtil;
 import consulo.csharp.lang.impl.psi.CSharpTypeUtil;
 import consulo.csharp.lang.impl.psi.CSharpVisibilityUtil;
@@ -475,7 +475,7 @@ public class CSharpSuggestInstanceCompletionContributor extends CompletionContri
 					{
 						String vmQName = ((DotNetTypeDeclaration) element).getVmQName();
 						String keyword = CSharpTypeRefPresentationUtil.ourTypesAsKeywords.get(vmQName);
-						if(keyword != null && CSharpCodeGenerationSettings.getInstance(scope.getProject()).USE_LANGUAGE_DATA_TYPES)
+						if(keyword != null && CSharpCodeGenerationStyle.of(scope).get(CSharpCodeGenerationStyle.USE_LANGUAGE_DATA_TYPES))
 						{
 							return null;
 						}

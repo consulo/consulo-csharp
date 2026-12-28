@@ -17,7 +17,8 @@
 package consulo.csharp.impl.lang.formatter;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.csharp.impl.ide.codeStyle.CSharpCodeStyleSettings;
+import consulo.csharp.impl.ide.codeStyle.CSharpCodeStyle;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.impl.lang.formatter.processors.CSharpIndentProcessor;
 import consulo.csharp.impl.lang.formatter.processors.CSharpSpacingSettings;
@@ -51,13 +52,14 @@ public class CSharpFormattingBlock extends AbstractBlock implements CSharpElemen
 
 	private List<ASTNode> myAdditionalNodes = Collections.emptyList();
 	private CSharpFormattingBlock myParent;
+	private Wrap myArrayValueWrap;
 
 	public CSharpFormattingBlock(ASTNode node, @Nullable Wrap wrap, @Nullable Alignment alignment, CodeStyleSettings settings, CSharpSpacingSettings spacingSettings)
 	{
 		super(node, wrap, alignment);
 		mySettings = settings;
 		CommonCodeStyleSettings commonSettings = settings.getCommonSettings(CSharpLanguage.INSTANCE);
-		CSharpCodeStyleSettings customSettings = settings.getCustomSettings(CSharpCodeStyleSettings.class);
+		CodeStyleValues customSettings = CSharpCodeStyle.of(settings);
 
 		myWrappingProcessor = new CSharpWrappingProcessor(node, commonSettings, customSettings);
 		myIndentProcessor = new CSharpIndentProcessor(this, commonSettings, customSettings);
@@ -231,7 +233,16 @@ public class CSharpFormattingBlock extends AbstractBlock implements CSharpElemen
 	@Override
 	public Wrap getWrap()
 	{
-		return myWrappingProcessor.getWrap();
+		return myWrappingProcessor.getWrap(myParent == null ? null : myParent.getArrayValueWrap());
+	}
+
+	private Wrap getArrayValueWrap()
+	{
+		if(myArrayValueWrap == null)
+		{
+			myArrayValueWrap = myWrappingProcessor.createArrayValueWrap();
+		}
+		return myArrayValueWrap;
 	}
 
 	@Override

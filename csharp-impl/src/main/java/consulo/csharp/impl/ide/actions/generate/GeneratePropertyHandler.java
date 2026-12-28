@@ -24,7 +24,8 @@ import consulo.application.util.query.Query;
 import consulo.codeEditor.Editor;
 import consulo.component.util.Iconable;
 import consulo.csharp.impl.ide.codeInsight.actions.AddPrivateModifierFix;
-import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
+import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationStyle;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.csharp.lang.psi.CSharpAccessModifier;
 import consulo.csharp.lang.psi.CSharpReferenceExpression;
 import consulo.csharp.lang.psi.CSharpTypeDeclaration;
@@ -183,10 +184,10 @@ public class GeneratePropertyHandler implements CodeInsightActionHandler
 
 	public static String getClearFieldName(Project project, boolean isStatic, String name)
 	{
-		CSharpCodeGenerationSettings customSettings = CSharpCodeGenerationSettings.getInstance(project);
+		CodeStyleValues values = CSharpCodeGenerationStyle.of(project);
 
-		String prefix = isStatic ? customSettings.STATIC_FIELD_PREFIX : customSettings.FIELD_PREFIX;
-		String suffix = isStatic ? customSettings.STATIC_FIELD_SUFFIX : customSettings.FIELD_SUFFIX;
+		String prefix = CSharpCodeGenerationStyle.getPrefix(values, false, isStatic);
+		String suffix = CSharpCodeGenerationStyle.getSuffix(values, false, isStatic);
 
 		if(!prefix.isEmpty())
 		{
@@ -208,10 +209,10 @@ public class GeneratePropertyHandler implements CodeInsightActionHandler
 
 	public static String getPropertyName(Project project, boolean isStatic, String fieldName)
 	{
-		CSharpCodeGenerationSettings customSettings = CSharpCodeGenerationSettings.getInstance(project);
+		CodeStyleValues values = CSharpCodeGenerationStyle.of(project);
 
-		String prefix = isStatic ? customSettings.STATIC_PROPERTY_PREFIX : customSettings.PROPERTY_PREFIX;
-		String suffix = isStatic ? customSettings.STATIC_PROPERTY_SUFFIX : customSettings.PROPERTY_SUFFIX;
+		String prefix = CSharpCodeGenerationStyle.getPrefix(values, true, isStatic);
+		String suffix = CSharpCodeGenerationStyle.getSuffix(values, true, isStatic);
 		return prefix + StringUtil.toTitleCase(getClearFieldName(project, isStatic, fieldName)) + suffix;
 	}
 

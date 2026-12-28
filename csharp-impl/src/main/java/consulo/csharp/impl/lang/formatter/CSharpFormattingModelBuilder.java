@@ -17,7 +17,8 @@
 package consulo.csharp.impl.lang.formatter;
 
 import consulo.annotation.component.ExtensionImpl;
-import consulo.csharp.impl.ide.codeStyle.CSharpCodeStyleSettings;
+import consulo.csharp.impl.ide.codeStyle.CSharpCodeStyle;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.impl.lang.formatter.processors.CSharpSpacingSettings;
 import consulo.language.Language;
@@ -48,7 +49,7 @@ public class CSharpFormattingModelBuilder implements DelegatingFormattingModelBu
 		FormattingDocumentModel model = FormattingDocumentModel.create(file);
 
 		CommonCodeStyleSettings commonSettings = settings.getCommonSettings(CSharpLanguage.INSTANCE);
-		CSharpCodeStyleSettings customSettings = settings.getCustomSettings(CSharpCodeStyleSettings.class);
+		CodeStyleValues customSettings = CSharpCodeStyle.of(settings);
 
 		CSharpSpacingSettings spacingSettings = new CSharpSpacingSettings(commonSettings, customSettings);
 

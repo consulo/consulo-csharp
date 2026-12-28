@@ -18,7 +18,7 @@ package consulo.csharp.impl.ide.completion.expected;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
-import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
+import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationStyle;
 import consulo.csharp.lang.impl.psi.CSharpTypeRefPresentationUtil;
 import consulo.csharp.lang.impl.psi.source.resolve.util.CSharpResolveUtil;
 import consulo.csharp.lang.impl.psi.source.using.AddUsingUtil;
@@ -141,7 +141,7 @@ public class ExpectedUsingInfo
 	@RequiredWriteAction
 	public void insertUsingBefore(PsiElement element)
 	{
-		boolean useLanguageDataTypes = CSharpCodeGenerationSettings.getInstance(element.getProject()).USE_LANGUAGE_DATA_TYPES;
+		boolean useLanguageDataTypes = CSharpCodeGenerationStyle.of(element).get(CSharpCodeGenerationStyle.USE_LANGUAGE_DATA_TYPES);
 
 		Set<String> namespaces = new TreeSet<>();
 		for(PsiElement target : myElements)

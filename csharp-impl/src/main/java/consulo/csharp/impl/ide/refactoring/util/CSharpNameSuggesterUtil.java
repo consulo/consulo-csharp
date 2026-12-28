@@ -17,7 +17,8 @@
 package consulo.csharp.impl.ide.refactoring.util;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
+import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationStyle;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.csharp.lang.impl.ide.refactoring.CSharpRefactoringUtil;
 import consulo.csharp.lang.impl.lexer.CSharpLexer;
 import consulo.csharp.lang.impl.psi.CSharpTokenSets;
@@ -91,18 +92,18 @@ public class CSharpNameSuggesterUtil {
             suggestedNames = ContainerUtil.map(suggestedNames, StringUtil::capitalize);
         }
 
-        CSharpCodeGenerationSettings settings = CSharpCodeGenerationSettings.getInstance(variable.getProject());
+        CodeStyleValues values = CSharpCodeGenerationStyle.of(variable);
 
         boolean isStatic = variable.hasModifier(DotNetModifier.STATIC);
         String prefix;
         String suffix;
         if (variable instanceof CSharpPropertyDeclaration) {
-            prefix = isStatic ? settings.STATIC_PROPERTY_PREFIX : settings.PROPERTY_PREFIX;
-            suffix = isStatic ? settings.STATIC_PROPERTY_SUFFIX : settings.PROPERTY_SUFFIX;
+            prefix = CSharpCodeGenerationStyle.getPrefix(values, true, isStatic);
+            suffix = CSharpCodeGenerationStyle.getSuffix(values, true, isStatic);
         }
         else if (variable instanceof CSharpFieldDeclaration) {
-            prefix = isStatic ? settings.STATIC_FIELD_PREFIX : settings.FIELD_PREFIX;
-            suffix = isStatic ? settings.STATIC_FIELD_SUFFIX : settings.FIELD_SUFFIX;
+            prefix = CSharpCodeGenerationStyle.getPrefix(values, false, isStatic);
+            suffix = CSharpCodeGenerationStyle.getSuffix(values, false, isStatic);
         }
         else {
             prefix = null;
@@ -118,7 +119,9 @@ public class CSharpNameSuggesterUtil {
                 if (StringUtil.isEmpty(prefix)) {
                     return name + StringUtil.notNullize(suffix);
                 }
-                return StringUtil.notNullize(prefix) + StringUtil.capitalize(name) + StringUtil.notNullize(suffix);
+                // myLogger, but _logger
+                boolean capitalize = Character.isLetter(prefix.charAt(prefix.length() - 1));
+                return prefix + (capitalize ? StringUtil.capitalize(name) : name) + StringUtil.notNullize(suffix);
             }
         );
     }

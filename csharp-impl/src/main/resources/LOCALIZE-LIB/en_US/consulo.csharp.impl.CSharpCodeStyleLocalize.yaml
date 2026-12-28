@@ -1,0 +1,38 @@
+option.event.brace.style:
+    text: In event declaration
+option.index.method.brace.style:
+    text: In indexer declaration
+option.keep.auto.property.in.one.line:
+    text: Simple properties, indexers and events in one line
+option.namespace.brace.style:
+    text: In namespace declaration
+option.preprocessor.directives.at.first.column:
+    text: Preprocessor directives at first column
+option.property.brace.style:
+    text: In property declaration
+option.space.before.event.lbrace:
+    text: Event left brace
+option.space.before.fixed.lbrace:
+    text: "'fixed' left brace"
+option.space.before.fixed.parentheses:
+    text: "'fixed' parentheses"
+option.space.before.foreach.lbrace:
+    text: "'foreach' left brace"
+option.space.before.foreach.parentheses:
+    text: "'foreach' parentheses"
+option.space.before.index.method.lbrace:
+    text: Indexer left brace
+option.space.before.lock.lbrace:
+    text: "'lock' left brace"
+option.space.before.lock.parentheses:
+    text: "'lock' parentheses"
+option.space.before.namespace.lbrace:
+    text: Namespace left brace
+option.space.before.property.lbrace:
+    text: Property left brace
+option.space.before.unsafe.lbrace:
+    text: "'unsafe' left brace"
+option.space.before.using.lbrace:
+    text: "'using' left brace"
+option.space.before.using.parentheses:
+    text: "'using' parentheses"

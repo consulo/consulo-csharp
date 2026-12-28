@@ -24,7 +24,8 @@ import consulo.language.codeStyle.template.BlockWithParent;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.annotation.access.RequiredReadAction;
-import consulo.csharp.impl.ide.codeStyle.CSharpCodeStyleSettings;
+import consulo.csharp.impl.ide.codeStyle.CSharpCodeStyle;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.csharp.impl.lang.formatter.CSharpFormattingBlock;
 import consulo.csharp.lang.impl.psi.CSharpElements;
 import consulo.csharp.lang.impl.psi.CSharpPreprocessorElements;
@@ -46,9 +47,9 @@ public class CSharpIndentProcessor implements CSharpTokens, CSharpElements
 {
 	private final CSharpFormattingBlock myBlock;
 	private final CommonCodeStyleSettings myCodeStyleSettings;
-	private final CSharpCodeStyleSettings myCustomSettings;
+	private final CodeStyleValues myCustomSettings;
 
-	public CSharpIndentProcessor(CSharpFormattingBlock block, CommonCodeStyleSettings codeStyleSettings, CSharpCodeStyleSettings customSettings)
+	public CSharpIndentProcessor(CSharpFormattingBlock block, CommonCodeStyleSettings codeStyleSettings, CodeStyleValues customSettings)
 	{
 		myBlock = block;
 		myCodeStyleSettings = codeStyleSettings;
@@ -100,7 +101,7 @@ public class CSharpIndentProcessor implements CSharpTokens, CSharpElements
 		}
 		else if(elementType == CSharpPreprocessorElements.PREPROCESSOR_DIRECTIVE)
 		{
-			return myCustomSettings.PREPROCESSOR_DIRECTIVES_AT_FIRST_COLUMN ? Indent.getAbsoluteNoneIndent() : Indent.getNormalIndent();
+			return myCustomSettings.get(CSharpCodeStyle.PREPROCESSOR_DIRECTIVES_AT_FIRST_COLUMN) ? Indent.getAbsoluteNoneIndent() : Indent.getNormalIndent();
 		}
 		else if(elementType == DICTIONARY_INITIALIZER)
 		{

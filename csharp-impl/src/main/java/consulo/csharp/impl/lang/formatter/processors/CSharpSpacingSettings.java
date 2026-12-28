@@ -25,9 +25,11 @@ import consulo.language.psi.PsiElement;
 import consulo.language.ast.IElementType;
 import consulo.language.ast.TokenSet;
 import consulo.language.psi.PsiUtilCore;
-import consulo.csharp.impl.ide.codeStyle.CSharpCodeStyleSettings;
+import consulo.csharp.impl.ide.codeStyle.CSharpCodeStyle;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.csharp.lang.doc.impl.psi.CSharpDocTokenType;
 import consulo.csharp.lang.impl.psi.CSharpElements;
+import consulo.csharp.lang.impl.psi.CSharpPreprocessorElements;
 import consulo.csharp.lang.impl.psi.CSharpStubElements;
 import consulo.csharp.lang.impl.psi.CSharpTokenSets;
 import consulo.csharp.lang.psi.CSharpTokens;
@@ -106,7 +108,7 @@ public class CSharpSpacingSettings implements CSharpTokens, CSharpElements
 	private SpacingBuilder myBuilder;
 	private List<OperatorReferenceSpacingBuilder> myOperatorReferenceSpacingBuilders = new ArrayList<>();
 
-	public CSharpSpacingSettings(CommonCodeStyleSettings commonSettings, CSharpCodeStyleSettings customSettings)
+	public CSharpSpacingSettings(CommonCodeStyleSettings commonSettings, CodeStyleValues customSettings)
 	{
 		myCommonSettings = commonSettings;
 
@@ -114,13 +116,13 @@ public class CSharpSpacingSettings implements CSharpTokens, CSharpElements
 
 		myBuilder.between(CSharpTokens.IF_KEYWORD, CSharpTokens.LPAR).spaceIf(commonSettings.SPACE_BEFORE_IF_PARENTHESES);
 		myBuilder.between(CSharpTokens.FOR_KEYWORD, CSharpTokens.LPAR).spaceIf(commonSettings.SPACE_BEFORE_FOR_PARENTHESES);
-		myBuilder.between(CSharpTokens.FOREACH_KEYWORD, CSharpTokens.LPAR).spaceIf(customSettings.SPACE_BEFORE_FOREACH_PARENTHESES);
+		myBuilder.between(CSharpTokens.FOREACH_KEYWORD, CSharpTokens.LPAR).spaceIf(customSettings.get(CSharpCodeStyle.SPACE_BEFORE_FOREACH_PARENTHESES));
 		myBuilder.between(CSharpTokens.WHILE_KEYWORD, CSharpTokens.LPAR).spaceIf(commonSettings.SPACE_BEFORE_WHILE_PARENTHESES);
 		myBuilder.between(CSharpTokens.SWITCH_KEYWORD, CSharpTokens.LPAR).spaceIf(commonSettings.SPACE_BEFORE_SWITCH_PARENTHESES);
 		myBuilder.between(CSharpTokens.CATCH_KEYWORD, CSharpTokens.LPAR).spaceIf(commonSettings.SPACE_BEFORE_CATCH_PARENTHESES);
-		myBuilder.between(CSharpTokens.USING_KEYWORD, CSharpTokens.LPAR).spaceIf(customSettings.SPACE_BEFORE_USING_PARENTHESES);
-		myBuilder.between(CSharpTokens.LOCK_KEYWORD, CSharpTokens.LPAR).spaceIf(customSettings.SPACE_BEFORE_LOCK_PARENTHESES);
-		myBuilder.between(CSharpTokens.FIXED_KEYWORD, CSharpTokens.LPAR).spaceIf(customSettings.SPACE_BEFORE_FIXED_PARENTHESES);
+		myBuilder.between(CSharpTokens.USING_KEYWORD, CSharpTokens.LPAR).spaceIf(customSettings.get(CSharpCodeStyle.SPACE_BEFORE_USING_PARENTHESES));
+		myBuilder.between(CSharpTokens.LOCK_KEYWORD, CSharpTokens.LPAR).spaceIf(customSettings.get(CSharpCodeStyle.SPACE_BEFORE_LOCK_PARENTHESES));
+		myBuilder.between(CSharpTokens.FIXED_KEYWORD, CSharpTokens.LPAR).spaceIf(customSettings.get(CSharpCodeStyle.SPACE_BEFORE_FIXED_PARENTHESES));
 
 		IElementType[] arrayInitializerElementsTypes = {
 				CSharpElements.ARRAY_INITIALIZER,
@@ -142,29 +144,27 @@ public class CSharpSpacingSettings implements CSharpTokens, CSharpElements
 		}
 
 		spaceIfNoBlankLines(myBuilder.beforeInside(LBRACE, TYPE_DECLARATION), commonSettings.SPACE_BEFORE_CLASS_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(LBRACE, PROPERTY_DECLARATION), customSettings.SPACE_BEFORE_PROPERTY_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(LBRACE, EVENT_DECLARATION), customSettings.SPACE_BEFORE_EVENT_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(LBRACE, INDEX_METHOD_DECLARATION), customSettings.SPACE_BEFORE_INDEX_METHOD_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(LBRACE, NAMESPACE_DECLARATION), customSettings.SPACE_BEFORE_NAMESPACE_LBRACE);
+		spaceIfNoBlankLines(myBuilder.beforeInside(LBRACE, PROPERTY_DECLARATION), customSettings.get(CSharpCodeStyle.SPACE_BEFORE_PROPERTY_LBRACE));
+		spaceIfNoBlankLines(myBuilder.beforeInside(LBRACE, EVENT_DECLARATION), customSettings.get(CSharpCodeStyle.SPACE_BEFORE_EVENT_LBRACE));
+		spaceIfNoBlankLines(myBuilder.beforeInside(LBRACE, INDEX_METHOD_DECLARATION), customSettings.get(CSharpCodeStyle.SPACE_BEFORE_INDEX_METHOD_LBRACE));
+		spaceIfNoBlankLines(myBuilder.beforeInside(LBRACE, NAMESPACE_DECLARATION), customSettings.get(CSharpCodeStyle.SPACE_BEFORE_NAMESPACE_LBRACE));
 
-		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, METHOD_DECLARATION), commonSettings.SPACE_BEFORE_METHOD_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, CONSTRUCTOR_DECLARATION), commonSettings.SPACE_BEFORE_METHOD_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, CONVERSION_METHOD_DECLARATION), commonSettings.SPACE_BEFORE_METHOD_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, XACCESSOR), commonSettings.SPACE_BEFORE_METHOD_LBRACE);
+		// the body of methods, constructors and accessors
+		spaceIfNoBlankLines(myBuilder.before(STATEMENT_METHOD_BODY), commonSettings.SPACE_BEFORE_METHOD_LBRACE);
 
 		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, SWITCH_STATEMENT), commonSettings.SPACE_BEFORE_SWITCH_LBRACE);
 		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, FOR_STATEMENT), commonSettings.SPACE_BEFORE_FOR_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, FOREACH_STATEMENT), customSettings.SPACE_BEFORE_FOREACH_LBRACE);
+		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, FOREACH_STATEMENT), customSettings.get(CSharpCodeStyle.SPACE_BEFORE_FOREACH_LBRACE));
 		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, WHILE_STATEMENT), commonSettings.SPACE_BEFORE_WHILE_LBRACE);
 		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, TRY_STATEMENT), commonSettings.SPACE_BEFORE_TRY_LBRACE);
 		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, CATCH_STATEMENT), commonSettings.SPACE_BEFORE_CATCH_LBRACE);
 		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, FINALLY_STATEMENT), commonSettings.SPACE_BEFORE_FINALLY_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, UNSAFE_STATEMENT), customSettings.SPACE_BEFORE_UNSAFE_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, USING_STATEMENT), customSettings.SPACE_BEFORE_USING_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, LOCK_STATEMENT), customSettings.SPACE_BEFORE_LOCK_LBRACE);
-		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, FIXED_STATEMENT), customSettings.SPACE_BEFORE_FIXED_LBRACE);
+		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, UNSAFE_STATEMENT), customSettings.get(CSharpCodeStyle.SPACE_BEFORE_UNSAFE_LBRACE));
+		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, USING_STATEMENT), customSettings.get(CSharpCodeStyle.SPACE_BEFORE_USING_LBRACE));
+		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, LOCK_STATEMENT), customSettings.get(CSharpCodeStyle.SPACE_BEFORE_LOCK_LBRACE));
+		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, FIXED_STATEMENT), customSettings.get(CSharpCodeStyle.SPACE_BEFORE_FIXED_LBRACE));
 
-		if(customSettings.KEEP_AUTO_PROPERTY_IN_ONE_LINE)
+		if(customSettings.get(CSharpCodeStyle.KEEP_AUTO_PROPERTY_IN_ONE_LINE))
 		{
 			spaceIfNoBlankLines(myBuilder.afterInside(LBRACE, PROPERTY_DECLARATION), true);
 			spaceIfNoBlankLines(myBuilder.afterInside(LBRACE, EVENT_DECLARATION), true);
@@ -187,6 +187,8 @@ public class CSharpSpacingSettings implements CSharpTokens, CSharpElements
 		myBuilder.afterInside(CSharpTokens.LBRACE, CSharpElements.BLOCK_STATEMENT).spacing(0, 0, 1, commonSettings.KEEP_LINE_BREAKS, commonSettings.KEEP_BLANK_LINES_BEFORE_RBRACE);
 		myBuilder.beforeInside(CSharpTokens.RBRACE, CSharpElements.BLOCK_STATEMENT).spacing(0, 0, 1, commonSettings.KEEP_LINE_BREAKS, commonSettings.KEEP_BLANK_LINES_BEFORE_RBRACE);
 
+		// call()
+		myBuilder.betweenInside(CSharpTokens.LPAR, CSharpTokens.RPAR, CSharpElements.CALL_ARGUMENT_LIST).none();
 		// call(arg
 		myBuilder.afterInside(CSharpTokens.LPAR, CSharpElements.CALL_ARGUMENT_LIST).spaceIf(commonSettings.SPACE_WITHIN_METHOD_CALL_PARENTHESES);
 		// call[arg
@@ -198,6 +200,8 @@ public class CSharpSpacingSettings implements CSharpTokens, CSharpElements
 		// arg, arg
 		myBuilder.afterInside(CSharpTokens.COMMA, CSharpElements.CALL_ARGUMENT_LIST).spaceIf(commonSettings.SPACE_AFTER_COMMA);
 		myBuilder.beforeInside(CSharpTokens.COMMA, CSharpElements.CALL_ARGUMENT_LIST).spaceIf(commonSettings.SPACE_BEFORE_COMMA);
+		// array[
+		myBuilder.beforeInside(CSharpElements.CALL_ARGUMENT_LIST, CSharpElements.INDEX_ACCESS_EXPRESSION).none();
 		// call(
 		myBuilder.before(CSharpElements.CALL_ARGUMENT_LIST).spaceIf(commonSettings.SPACE_BEFORE_METHOD_CALL_PARENTHESES);
 
@@ -217,8 +221,17 @@ public class CSharpSpacingSettings implements CSharpTokens, CSharpElements
 			myBuilder.beforeInside(CSharpTokens.RPAR, elementType).spaces(0);
 		}
 
-		myBuilder.before(CSharpElements.PARAMETER_LIST).none();
-		myBuilder.before(CSharpStubElements.PARAMETER_LIST).none();
+		// this[parameterList]
+		myBuilder.beforeInside(CSharpStubElements.PARAMETER_LIST, INDEX_METHOD_DECLARATION).none();
+		// name(parameterList)
+		myBuilder.before(CSharpStubElements.PARAMETER_LIST).spaceIf(commonSettings.SPACE_BEFORE_METHOD_PARENTHESES);
+		// delegate(parameterList)
+		myBuilder.before(CSharpElements.PARAMETER_LIST).spaceIf(commonSettings.SPACE_BEFORE_METHOD_PARENTHESES);
+
+		// ()
+		myBuilder.betweenInside(CSharpTokens.LPAR, CSharpTokens.RPAR, CSharpStubElements.PARAMETER_LIST).none();
+		myBuilder.betweenInside(CSharpTokens.LPAR, CSharpTokens.RPAR, CSharpElements.PARAMETER_LIST).none();
+		myBuilder.betweenInside(CSharpTokens.LPAR, CSharpTokens.RPAR, CSharpElements.LAMBDA_PARAMETER_LIST).none();
 
 		// (Type
 		myBuilder.afterInside(CSharpTokens.LPAR, CSharpStubElements.PARAMETER_LIST).spaceIf(commonSettings.SPACE_WITHIN_METHOD_PARENTHESES);
@@ -257,11 +270,6 @@ public class CSharpSpacingSettings implements CSharpTokens, CSharpElements
 		// <modifier>
 		myBuilder.between(CSharpStubElements.ATTRIBUTE_LIST, CSharpTokenSets.MODIFIERS).blankLines(0);
 
-		// name(parameterList)
-		myBuilder.between(CSharpTokens.IDENTIFIER, CSharpStubElements.PARAMETER_LIST).spaceIf(commonSettings.SPACE_BEFORE_METHOD_PARENTHESES);
-		// delegate(parameterList)
-		myBuilder.between(CSharpTokens.DELEGATE_KEYWORD, CSharpElements.PARAMETER_LIST).spaceIf(commonSettings.SPACE_BEFORE_METHOD_PARENTHESES);
-
 		myBuilder.beforeInside(CSharpStubElements.IDENTIFIER, TYPE_DECLARATION).spaces(1);
 		myBuilder.beforeInside(CSharpTokens.IDENTIFIER, LOCAL_VARIABLE).spaces(1);
 		myBuilder.beforeInside(CSharpStubElements.IDENTIFIER, FIELD_DECLARATION).spaces(1);
@@ -293,27 +301,29 @@ public class CSharpSpacingSettings implements CSharpTokens, CSharpElements
 		myBuilder.around(COLONCOLON).none();
 		myBuilder.aroundInside(COLON, CSharpElements.GENERIC_CONSTRAINT).spaces(1);
 		myBuilder.around(DARROW).spaceIf(commonSettings.SPACE_AROUND_LAMBDA_ARROW);
+		// the arrow is the first one in the body
+		myBuilder.before(EXPRESSION_METHOD_BODY).spaceIf(commonSettings.SPACE_AROUND_LAMBDA_ARROW);
 		myBuilder.around(ARROW).none();
 
 		myBuilder.before(CSharpTokens.ELSE_KEYWORD).spaceIf(commonSettings.SPACE_BEFORE_ELSE_KEYWORD);
-		myBuilder.betweenInside(CSharpTokens.ELSE_KEYWORD, CSharpElements.BLOCK_STATEMENT, CSharpElements.IF_STATEMENT).spaceIf(commonSettings.SPACE_BEFORE_ELSE_LBRACE);
+		spaceIfNoBlankLines(myBuilder.betweenInside(CSharpTokens.ELSE_KEYWORD, CSharpElements.BLOCK_STATEMENT, CSharpElements.IF_STATEMENT), commonSettings.SPACE_BEFORE_ELSE_LBRACE);
 
 		// need be after else declaration
-		myBuilder.beforeInside(BLOCK_STATEMENT, IF_STATEMENT).spaceIf(commonSettings.SPACE_BEFORE_IF_LBRACE);
+		spaceIfNoBlankLines(myBuilder.beforeInside(BLOCK_STATEMENT, IF_STATEMENT), commonSettings.SPACE_BEFORE_IF_LBRACE);
 
 		operatorReferenceSpacing(commonSettings.SPACE_AROUND_EQUALITY_OPERATORS, CSharpTokens.EQEQ, CSharpTokens.NTEQ);
 		operatorReferenceSpacing(commonSettings.SPACE_AROUND_LOGICAL_OPERATORS, CSharpTokens.ANDAND, CSharpTokens.OROR);
 		operatorReferenceSpacing(commonSettings.SPACE_AROUND_RELATIONAL_OPERATORS, CSharpTokens.LT, CSharpTokens.GT, CSharpTokens.LTEQ, CSharpTokens.GTEQ);
 		operatorReferenceSpacing(commonSettings.SPACE_AROUND_ASSIGNMENT_OPERATORS, CSharpTokens.EQ, CSharpTokens.PLUSEQ, CSharpTokens.MINUSEQ, CSharpTokens.MULEQ, CSharpTokens.DIVEQ,
-				CSharpTokens.PERCEQ);
+				CSharpTokens.PERCEQ, CSharpTokens.ANDEQ, CSharpTokens.OREQ, CSharpTokens.XOREQ, CSharpTokens.LTLTEQ, CSharpTokens.GTGTEQ, CSharpTokens.GTGTGTEQ, CSharpTokens.QUESTQUESTEQ);
 
 		// field, local var, etc initialization
 		myBuilder.around(CSharpTokens.EQ).spaceIf(commonSettings.SPACE_AROUND_ASSIGNMENT_OPERATORS);
 
-		operatorReferenceSpacing(commonSettings.SPACE_AROUND_SHIFT_OPERATORS, CSharpTokens.GTGT, CSharpTokens.GTGTEQ, CSharpTokens.GTGTGT, CSharpTokens.GTGTGTEQ, CSharpTokens.LTLT, CSharpTokens.LTLTEQ);
+		operatorReferenceSpacing(commonSettings.SPACE_AROUND_SHIFT_OPERATORS, CSharpTokens.GTGT, CSharpTokens.GTGTGT, CSharpTokens.LTLT);
 
 		operatorReferenceSpacingWithParent(commonSettings.SPACE_AROUND_UNARY_OPERATOR, TokenSet.create(POSTFIX_EXPRESSION, PREFIX_EXPRESSION), CSharpTokens.PLUS, CSharpTokens.MINUS,
-				CSharpTokens.PLUSPLUS, CSharpTokens.MINUSMINUS, CSharpTokens.MUL, CSharpTokens.AND);
+				CSharpTokens.PLUSPLUS, CSharpTokens.MINUSMINUS, CSharpTokens.MUL, CSharpTokens.AND, CSharpTokens.EXCL, CSharpTokens.TILDE, CSharpTokens.XOR);
 
 		operatorReferenceSpacing(commonSettings.SPACE_AROUND_ADDITIVE_OPERATORS, CSharpTokens.PLUS, CSharpTokens.MINUS);
 		operatorReferenceSpacing(commonSettings.SPACE_AROUND_MULTIPLICATIVE_OPERATORS, CSharpTokens.MUL, CSharpTokens.DIV, CSharpTokens.PERC);
@@ -331,8 +341,6 @@ public class CSharpSpacingSettings implements CSharpTokens, CSharpElements
 		myBuilder.beforeInside(CSharpTokens.SEMICOLON, CSharpElements.FOR_STATEMENT).spaceIf(commonSettings.SPACE_BEFORE_SEMICOLON);
 		myBuilder.afterInside(CSharpTokens.SEMICOLON, CSharpElements.FOR_STATEMENT).spaceIf(commonSettings.SPACE_AFTER_SEMICOLON);
 		myBuilder.before(CSharpTokens.SEMICOLON).spaces(0);
-
-		spaceIfNoBlankLines(myBuilder.between(CSharpStubElements.PARAMETER_LIST, CSharpElements.STATEMENT_METHOD_BODY), commonSettings.METHOD_BRACE_STYLE ==CommonCodeStyleSettings.END_OF_LINE);
 	}
 
 	private void spaceIfNoBlankLines(SpacingBuilder.RuleBuilder builder, boolean config)
@@ -377,6 +385,33 @@ public class CSharpSpacingSettings implements CSharpTokens, CSharpElements
 				return Spacing.createSpacing(1, 1, 0, false, 0);
 			}
 		}
-		return myBuilder.getSpacing(parent, child1, child2);
+		Spacing spacing = myBuilder.getSpacing(parent, child1, child2);
+		if(spacing != null && (needsOwnLine(child1, true) || needsOwnLine(child2, false)))
+		{
+			int blankLines = elementType2 == CSharpTokens.RBRACE ? myCommonSettings.KEEP_BLANK_LINES_BEFORE_RBRACE : myCommonSettings.KEEP_BLANK_LINES_IN_CODE;
+			return Spacing.createSpacing(0, 0, 1, true, blankLines);
+		}
+		return spacing;
+	}
+
+	/**
+	 * Nothing can follow a line comment in the same line, and a preprocessor directive has a line of its own.
+	 *
+	 * @param atEnd whether the end or the start of the block is asked
+	 */
+	private static boolean needsOwnLine(@Nullable ASTBlock block, boolean atEnd)
+	{
+		ASTNode node = block == null ? null : block.getNode();
+		while(node != null)
+		{
+			IElementType elementType = node.getElementType();
+			if(elementType == CSharpPreprocessorElements.PREPROCESSOR_DIRECTIVE || elementType == CSharpPreprocessorElements.DISABLED_PREPROCESSOR_DIRECTIVE ||
+					atEnd && elementType == CSharpTokens.LINE_COMMENT)
+			{
+				return true;
+			}
+			node = atEnd ? node.getLastChildNode() : node.getFirstChildNode();
+		}
+		return false;
 	}
 }

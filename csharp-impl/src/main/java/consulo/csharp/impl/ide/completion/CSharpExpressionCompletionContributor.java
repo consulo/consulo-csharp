@@ -26,7 +26,7 @@ import consulo.csharp.impl.ide.completion.item.CSharpTypeLikeLookupElement;
 import consulo.csharp.impl.ide.completion.patterns.CSharpPatterns;
 import consulo.csharp.impl.ide.completion.util.SpaceInsertHandler;
 import consulo.csharp.impl.ide.completion.weigher.CSharpInheritCompletionWeigher;
-import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
+import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationStyle;
 import consulo.csharp.lang.impl.psi.CSharpContextUtil;
 import consulo.csharp.lang.impl.psi.CSharpTokenSets;
 import consulo.csharp.lang.impl.psi.CSharpTypeRefPresentationUtil;
@@ -556,9 +556,7 @@ class CSharpExpressionCompletionContributor {
                 ProcessingContext processingContext,
                 CompletionResultSet completionResultSet
             ) {
-                CSharpCodeGenerationSettings codeGenerationSettings =
-                    CSharpCodeGenerationSettings.getInstance(completionParameters.getPosition().getProject());
-                if (!codeGenerationSettings.USE_LANGUAGE_DATA_TYPES) {
+                if (!CSharpCodeGenerationStyle.of(completionParameters.getOriginalFile()).get(CSharpCodeGenerationStyle.USE_LANGUAGE_DATA_TYPES)) {
                     return;
                 }
 

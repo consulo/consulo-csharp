@@ -10,6 +10,28 @@ action.CSharp.GenerateReadOnlyProperty.text:
     text: Readonly Property
 action.CSharp.Internal.OpenTypeFromVariable.text:
     text: Open type from variable (C#)
+code.style.option.field.prefix:
+    text: Field prefix
+code.style.option.field.suffix:
+    text: Field suffix
+code.style.option.property.prefix:
+    text: Property prefix
+code.style.option.property.suffix:
+    text: Property suffix
+code.style.option.static.field.prefix:
+    text: Static field prefix
+code.style.option.static.field.suffix:
+    text: Static field suffix
+code.style.option.static.property.prefix:
+    text: Static property prefix
+code.style.option.static.property.suffix:
+    text: Static property suffix
+code.style.option.use.language.data.types:
+    text: Use language keywords, for example 'string' instead of 'System.String'
+code.style.option.use.var.for.extract.local.variable:
+    text: Declare variables with 'var'
+code.style.section.naming:
+    text: Naming
 code.vision.implementations.hint:
     text: '{0, choice, 1#1 Implementation|2#{0,number} Implementations}'
 code.vision.inheritors.hint:

@@ -16,7 +16,8 @@
 
 package consulo.csharp.impl.lang.formatter.processors;
 
-import consulo.csharp.impl.ide.codeStyle.CSharpCodeStyleSettings;
+import consulo.csharp.impl.ide.codeStyle.CSharpCodeStyle;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.csharp.lang.impl.psi.CSharpElements;
 import consulo.csharp.lang.impl.psi.source.*;
 import consulo.csharp.lang.psi.*;
@@ -27,6 +28,7 @@ import consulo.language.codeStyle.CommonCodeStyleSettings;
 import consulo.language.codeStyle.Wrap;
 import consulo.language.codeStyle.WrapType;
 import consulo.language.psi.PsiElement;
+import consulo.language.psi.PsiUtilCore;
 
 import org.jspecify.annotations.Nullable;
 
@@ -38,17 +40,28 @@ public class CSharpWrappingProcessor
 {
 	private final ASTNode myNode;
 	private final CommonCodeStyleSettings myCodeStyleSettings;
-	private final CSharpCodeStyleSettings myCustomSettings;
+	private final CodeStyleValues myCustomSettings;
 
-	public CSharpWrappingProcessor(ASTNode node, CommonCodeStyleSettings codeStyleSettings, CSharpCodeStyleSettings customSettings)
+	public CSharpWrappingProcessor(ASTNode node, CommonCodeStyleSettings codeStyleSettings, CodeStyleValues customSettings)
 	{
 		myNode = node;
 		myCodeStyleSettings = codeStyleSettings;
 		myCustomSettings = customSettings;
 	}
 
+	/**
+	 * @return the wrap all values of an array initializer share, else they could not be chopped down together
+	 */
+	public Wrap createArrayValueWrap()
+	{
+		return Wrap.createWrap(WrapType.byLegacyRepresentation(myCodeStyleSettings.ARRAY_INITIALIZER_WRAP), true);
+	}
+
+	/**
+	 * @param arrayValueWrap the one of the parent
+	 */
 	@Nullable
-	public Wrap getWrap()
+	public Wrap getWrap(@Nullable Wrap arrayValueWrap)
 	{
 		IElementType elementType = myNode.getElementType();
 		if(elementType == CSharpTokens.NON_ACTIVE_SYMBOL)
@@ -61,6 +74,11 @@ public class CSharpWrappingProcessor
 
 		if(elementType == CSharpTokens.LBRACE)
 		{
+			if(myCustomSettings.get(CSharpCodeStyle.KEEP_AUTO_PROPERTY_IN_ONE_LINE) && CSharpFormattingUtil.isAutoAccessorOwner(parentPsi))
+			{
+				return Wrap.createWrap(WrapType.NONE, true);
+			}
+
 			int braceStyle = myCodeStyleSettings.BRACE_STYLE;
 			if(parentPsi instanceof CSharpTypeDeclaration)
 			{
@@ -68,31 +86,23 @@ public class CSharpWrappingProcessor
 			}
 			else if(parentPsi instanceof CSharpNamespaceDeclaration)
 			{
-				braceStyle = myCustomSettings.NAMESPACE_BRACE_STYLE;
+				braceStyle = myCustomSettings.get(CSharpCodeStyle.NAMESPACE_BRACE_STYLE).intValue();
 			}
 			else if(parentPsi instanceof CSharpPropertyDeclaration)
 			{
-				if(CSharpFormattingUtil.isAutoAccessorOwner(parentPsi))
-				{
-					if(myCustomSettings.KEEP_AUTO_PROPERTY_IN_ONE_LINE)
-					{
-						return Wrap.createWrap(WrapType.NONE, true);
-					}
-				}
-
-				braceStyle = myCustomSettings.PROPERTY_BRACE_STYLE;
+				braceStyle = myCustomSettings.get(CSharpCodeStyle.PROPERTY_BRACE_STYLE).intValue();
 			}
 			else if(parentPsi instanceof CSharpEventDeclaration)
 			{
-				braceStyle = myCustomSettings.EVENT_BRACE_STYLE;
+				braceStyle = myCustomSettings.get(CSharpCodeStyle.EVENT_BRACE_STYLE).intValue();
 			}
 			else if(parentPsi instanceof CSharpIndexMethodDeclaration)
 			{
-				braceStyle = myCustomSettings.INDEX_METHOD_BRACE_STYLE;
+				braceStyle = myCustomSettings.get(CSharpCodeStyle.INDEX_METHOD_BRACE_STYLE).intValue();
 			}
 			else if(parentPsi instanceof CSharpBlockStatementImpl)
 			{
-				if(parentPsi.getParent() instanceof CSharpCodeBodyProxy)
+				if(PsiUtilCore.getElementType(parentPsi.getParent()) == CSharpElements.STATEMENT_METHOD_BODY)
 				{
 					braceStyle = myCodeStyleSettings.METHOD_BRACE_STYLE;
 				}
@@ -135,7 +145,7 @@ public class CSharpWrappingProcessor
 
 			if(CSharpFormattingUtil.isAutoAccessorOwner(parentPsi))
 			{
-				if(myCustomSettings.KEEP_AUTO_PROPERTY_IN_ONE_LINE)
+				if(myCustomSettings.get(CSharpCodeStyle.KEEP_AUTO_PROPERTY_IN_ONE_LINE))
 				{
 					return Wrap.createWrap(WrapType.NONE, true);
 				}
@@ -145,20 +155,12 @@ public class CSharpWrappingProcessor
 
 		if(psi instanceof CSharpArrayInitializerValue)
 		{
-			int initializerWrap = myCodeStyleSettings.ARRAY_INITIALIZER_WRAP;
-			switch(initializerWrap)
-			{
-				case CommonCodeStyleSettings.DO_NOT_WRAP:
-					return Wrap.createWrap(WrapType.NONE, true);
-				case CommonCodeStyleSettings.WRAP_ALWAYS:
-				case CommonCodeStyleSettings.WRAP_AS_NEEDED:
-					return Wrap.createWrap(WrapType.ALWAYS, true);
-			}
+			return arrayValueWrap;
 		}
 
 		if(elementType == CSharpElements.XACCESSOR)
 		{
-			if(CSharpFormattingUtil.isAutoAccessorOwner(parentPsi) && myCustomSettings.KEEP_AUTO_PROPERTY_IN_ONE_LINE)
+			if(CSharpFormattingUtil.isAutoAccessorOwner(parentPsi) && myCustomSettings.get(CSharpCodeStyle.KEEP_AUTO_PROPERTY_IN_ONE_LINE))
 			{
 				return Wrap.createWrap(WrapType.NONE, true);
 			}

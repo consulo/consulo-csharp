@@ -23,7 +23,7 @@ import consulo.csharp.impl.ide.completion.expected.ExpectedTypeInfo;
 import consulo.csharp.impl.ide.completion.expected.ExpectedTypeVisitor;
 import consulo.csharp.impl.ide.highlight.check.impl.CS0023;
 import consulo.csharp.impl.localize.CSharpRefactoringLocalize;
-import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationSettings;
+import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationStyle;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.impl.psi.CSharpTypeRefPresentationUtil;
 import consulo.csharp.lang.impl.psi.source.CSharpExpressionStatementImpl;
@@ -100,8 +100,8 @@ public class CSharpIntroduceLocalVariableHandler extends CSharpIntroduceHandler
 	{
 		StringBuilder builder = new StringBuilder();
 		DotNetExpression initializer = operation.getInitializer();
-		CSharpCodeGenerationSettings generationSettings = CSharpCodeGenerationSettings.getInstance(operation.getProject());
-		buildVariableTypeString(operation.getProject(), initializer, builder, generationSettings.USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE);
+		boolean useVar = CSharpCodeGenerationStyle.of(operation.getProject()).get(CSharpCodeGenerationStyle.USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE);
+		buildVariableTypeString(operation.getProject(), initializer, builder, useVar);
 		builder.append(" ").append(operation.getName()).append(" = ").append(initExpression);
 		PsiElement parent = initializer.getParent();
 		if(!(parent instanceof CSharpExpressionStatementImpl) || !StringUtil.endsWith(parent.getText(), ";") || ((CSharpExpressionStatementImpl) parent).getExpression() != initializer)
@@ -204,7 +204,7 @@ public class CSharpIntroduceLocalVariableHandler extends CSharpIntroduceHandler
 					useVarType.setValue(variable.toTypeRef(false) == DotNetTypeRef.AUTO_TYPE || isVarType(variable));
 					useVarType.addValueListener(e ->
 					{
-						CSharpCodeGenerationSettings.getInstance(myProject).USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE = useVarType.getValueOrError();
+						CSharpCodeGenerationStyle.of(myProject).set(CSharpCodeGenerationStyle.USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE, useVarType.getValueOrError());
 						doVarType(initializer, useVarType.getValueOrError());
 					});
 					myUseVarType = useVarType;
@@ -241,7 +241,7 @@ public class CSharpIntroduceLocalVariableHandler extends CSharpIntroduceHandler
 
 					if(temp.toTypeRef(false) == DotNetTypeRef.AUTO_TYPE)
 					{
-						boolean oldValue = CSharpCodeGenerationSettings.getInstance(myProject).USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE;
+						boolean oldValue = CSharpCodeGenerationStyle.of(myProject).get(CSharpCodeGenerationStyle.USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE);
 
 						mySetVarAfterConstant = myUseVarType != null && myUseVarType.getValueOrError();
 
@@ -250,7 +250,7 @@ public class CSharpIntroduceLocalVariableHandler extends CSharpIntroduceHandler
 							myUseVarType.setValue(false);
 						}
 
-						CSharpCodeGenerationSettings.getInstance(myProject).USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE = oldValue;
+						CSharpCodeGenerationStyle.of(myProject).set(CSharpCodeGenerationStyle.USE_VAR_FOR_EXTRACT_LOCAL_VARIABLE, oldValue);
 					}
 				}
 				else if(mySetVarAfterConstant && myUseVarType != null)
