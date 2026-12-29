@@ -20,7 +20,7 @@ import consulo.annotation.component.ExtensionImpl;
 import consulo.colorScheme.TextAttributesKey;
 import consulo.colorScheme.setting.AttributesDescriptor;
 import consulo.colorScheme.setting.ColorDescriptor;
-import consulo.configurable.OptionsBundle;
+import consulo.configurable.localize.ConfigurableLocalize;
 import consulo.csharp.editor.highlight.CSharpHighlightKey;
 import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.lang.doc.impl.ide.highlight.CSharpDocHighlightKey;
@@ -79,13 +79,13 @@ public class CSharpColorSettingsPage implements ColorSettingsPage
 			new AttributesDescriptor("Comments//Documentation//Documentation comment", CSharpDocHighlightKey.DOC_COMMENT),
 			new AttributesDescriptor("Comments//Documentation//Documentation tag", CSharpDocHighlightKey.DOC_COMMENT_TAG),
 			new AttributesDescriptor("Comments//Documentation//Documentation attribute", CSharpDocHighlightKey.DOC_COMMENT_ATTRIBUTE),
-			new AttributesDescriptor(OptionsBundle.message("options.language.defaults.dot"), CSharpHighlightKey.DOT),
-			new AttributesDescriptor(OptionsBundle.message("options.language.defaults.comma"), CSharpHighlightKey.COMMA),
-			new AttributesDescriptor(OptionsBundle.message("options.language.defaults.brackets"), CSharpHighlightKey.BRACKETS),
-			new AttributesDescriptor(OptionsBundle.message("options.language.defaults.braces"), CSharpHighlightKey.BRACES),
-			new AttributesDescriptor(OptionsBundle.message("options.language.defaults.parentheses"), CSharpHighlightKey.PARENTHESES),
-			new AttributesDescriptor(OptionsBundle.message("options.language.defaults.semicolon"), CSharpHighlightKey.SEMICOLON),
-			new AttributesDescriptor(OptionsBundle.message("options.language.defaults.operation"), CSharpHighlightKey.OPERATION_SIGN),
+			new AttributesDescriptor(ConfigurableLocalize.optionsLanguageDefaultsDot(), CSharpHighlightKey.DOT),
+			new AttributesDescriptor(ConfigurableLocalize.optionsLanguageDefaultsComma(), CSharpHighlightKey.COMMA),
+			new AttributesDescriptor(ConfigurableLocalize.optionsLanguageDefaultsBrackets(), CSharpHighlightKey.BRACKETS),
+			new AttributesDescriptor(ConfigurableLocalize.optionsLanguageDefaultsBraces(), CSharpHighlightKey.BRACES),
+			new AttributesDescriptor(ConfigurableLocalize.optionsLanguageDefaultsParentheses(), CSharpHighlightKey.PARENTHESES),
+			new AttributesDescriptor(ConfigurableLocalize.optionsLanguageDefaultsSemicolon(), CSharpHighlightKey.SEMICOLON),
+			new AttributesDescriptor(ConfigurableLocalize.optionsLanguageDefaultsOperation(), CSharpHighlightKey.OPERATION_SIGN),
 			new AttributesDescriptor("Braces and Operators//Colon", CSharpHighlightKey.COLON),
 			new AttributesDescriptor("Braces and Operators//Arrows (->, =>)", CSharpHighlightKey.ARROW),
 			new AttributesDescriptor("Variables//Local variable", CSharpHighlightKey.LOCAL_VARIABLE),
