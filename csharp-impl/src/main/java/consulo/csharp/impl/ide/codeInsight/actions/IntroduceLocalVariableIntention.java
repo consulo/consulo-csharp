@@ -32,6 +32,7 @@ import consulo.dotnet.psi.resolve.DotNetTypeRef;
 import consulo.dotnet.psi.resolve.DotNetTypeRefUtil;
 import consulo.language.Language;
 import consulo.language.editor.intention.ElementIntentionTool;
+import consulo.language.editor.intention.HighPriorityAction;
 import consulo.language.editor.intention.IntentionContext;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.SyntheticElement;
@@ -49,7 +50,7 @@ import org.jspecify.annotations.Nullable;
  * @since Aug 09, 2015
  */
 @ExtensionImpl
-public class IntroduceLocalVariableIntention extends ElementIntentionTool implements Iconable {
+public class IntroduceLocalVariableIntention extends ElementIntentionTool implements Iconable, HighPriorityAction {
   @Override
   public String getId() {
     return "csharp.introduce.local.var";
