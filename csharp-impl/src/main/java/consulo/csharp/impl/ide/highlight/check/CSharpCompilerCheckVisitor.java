@@ -24,7 +24,7 @@ import consulo.csharp.lang.impl.psi.CSharpElementVisitor;
 import consulo.csharp.lang.psi.CSharpReferenceExpression;
 import consulo.csharp.module.extension.CSharpLanguageVersion;
 import consulo.dotnet.psi.DotNetElement;
-import consulo.language.editor.intention.IntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
 import consulo.language.editor.intention.QuickFixAction;
 import consulo.language.editor.rawHighlight.HighlightInfo;
 import consulo.language.editor.rawHighlight.HighlightInfoHolder;
@@ -78,7 +78,7 @@ public class CSharpCompilerCheckVisitor extends CSharpElementVisitor implements 
 						{
 							myHighlightInfoHolder.add(highlightInfo);
 
-							for(IntentionAction intentionAction : result.getQuickFixes())
+							for(LocalQuickFix intentionAction : result.getQuickFixes())
 							{
 								QuickFixAction.registerQuickFixAction(highlightInfo, intentionAction);
 							}

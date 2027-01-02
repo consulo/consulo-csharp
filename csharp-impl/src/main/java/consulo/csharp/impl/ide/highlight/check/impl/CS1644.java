@@ -18,7 +18,6 @@ package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.impl.psi.CSharpElements;
@@ -35,14 +34,12 @@ import consulo.dotnet.psi.resolve.DotNetTypeRef;
 import consulo.language.ast.ASTNode;
 import consulo.language.ast.IElementType;
 import consulo.language.ast.TokenSet;
-import consulo.language.editor.intention.PsiElementBaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.editor.rawHighlight.HighlightInfoType;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
 import consulo.language.psi.util.PsiTreeUtil;
-import consulo.language.util.IncorrectOperationException;
 import consulo.language.util.ModuleUtilCore;
 import consulo.localize.LocalizeValue;
 import consulo.module.content.ModuleRootManager;
@@ -60,17 +57,25 @@ import java.util.function.Function;
  * @since 15.05.14
  */
 public class CS1644 extends CompilerCheck<PsiElement> {
-    public static class SetLanguageVersionFix extends PsiElementBaseIntentionAction implements SyntheticIntentionAction {
+    public static class SetLanguageVersionFix implements LocalQuickFix {
+        private LocalizeValue myText = LocalizeValue.empty();
+
         private CSharpLanguageVersion myLanguageVersion;
+
+        @Override
+        public LocalizeValue getName() {
+            return myText;
+        }
 
         public SetLanguageVersionFix(CSharpLanguageVersion languageVersion) {
             myLanguageVersion = languageVersion;
-            setText(LocalizeValue.localizeTODO("Set language version to '" + myLanguageVersion.getPresentableName() + "'"));
+            myText = LocalizeValue.localizeTODO("Set language version to '" + myLanguageVersion.getPresentableName() + "'");
         }
 
         @Override
         @RequiredWriteAction
-        public void invoke(Project project, Editor editor, PsiElement element) throws IncorrectOperationException {
+        public void applyFix(Project project, ProblemDescriptor descriptor) {
+            PsiElement element = descriptor.getFile().findElementAt(descriptor.getOffset());
             CSharpSimpleModuleExtension extension = ModuleUtilCore.getExtension(element, CSharpSimpleModuleExtension.class);
             if (extension == null || !extension.isSupportedLanguageVersion(myLanguageVersion)) {
                 return;
@@ -89,13 +94,14 @@ public class CS1644 extends CompilerCheck<PsiElement> {
 
         @Override
         @RequiredReadAction
-        public IntentionPreviewInfo generatePreview(Project project, Editor editor, PsiFile psiFile) {
+        public IntentionPreviewInfo generatePreview(Project project, ProblemDescriptor previewDescriptor) {
             return IntentionPreviewInfo.EMPTY;
         }
 
         @Override
         @RequiredUIAccess
-        public boolean isAvailable(Project project, Editor editor, PsiElement element) {
+        public boolean isAvailable(ProblemDescriptor descriptor) {
+            PsiElement element = descriptor.getFile().findElementAt(descriptor.getOffset());
             CSharpSimpleModuleExtension extension = ModuleUtilCore.getExtension(element, CSharpSimpleModuleExtension.class);
             return extension != null && extension.isSupportedLanguageVersion(myLanguageVersion) && extension.getLanguageVersion()
                 .ordinal() < myLanguageVersion.ordinal();

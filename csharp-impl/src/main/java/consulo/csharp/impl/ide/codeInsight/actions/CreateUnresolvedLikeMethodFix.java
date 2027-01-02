@@ -52,7 +52,7 @@ public abstract class CreateUnresolvedLikeMethodFix extends CreateUnresolvedElem
 
     @Override
     @RequiredReadAction
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         String arguments = buildArgumentTypeRefs();
         if (arguments == null) {
             return LocalizeValue.empty();

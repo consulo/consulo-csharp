@@ -16,13 +16,9 @@
 
 package consulo.csharp.impl.ide.codeInsight.actions;
 
-import java.util.concurrent.CompletableFuture;
-import consulo.ui.UIAccess;
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
-import consulo.application.Application;
 import consulo.codeEditor.Editor;
-import consulo.codeEditor.ScrollType;
 import consulo.csharp.impl.ide.refactoring.CSharpGenerateUtil;
 import consulo.csharp.lang.impl.psi.CSharpContextUtil;
 import consulo.csharp.lang.psi.CSharpBodyWithBraces;
@@ -30,30 +26,28 @@ import consulo.csharp.lang.psi.CSharpReferenceExpression;
 import consulo.dotnet.psi.DotNetMemberOwner;
 import consulo.dotnet.psi.DotNetNamedElement;
 import consulo.fileEditor.FileEditorManager;
-import consulo.fileEditor.FileEditorProviderManager;
-import consulo.ide.IdeBundle;
 import consulo.language.editor.WriteCommandAction;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.editor.template.Template;
 import consulo.language.editor.template.TemplateManager;
 import consulo.language.psi.*;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.navigation.OpenFileDescriptor;
 import consulo.navigation.OpenFileDescriptorFactory;
 import consulo.project.Project;
-import consulo.ui.ex.awt.Messages;
+import consulo.ui.UIAccess;
 import consulo.util.collection.ArrayUtil;
 import consulo.virtualFileSystem.VirtualFile;
-
 import org.jspecify.annotations.Nullable;
+
+import java.util.concurrent.CompletableFuture;
 
 /**
  * @author VISTALL
  * @since 06.01.15
  */
-public abstract class CreateUnresolvedElementFix extends BaseIntentionAction implements SyntheticIntentionAction {
+public abstract class CreateUnresolvedElementFix implements LocalQuickFix {
   protected final SmartPsiElementPointer<CSharpReferenceExpression> myPointer;
   protected final String myReferenceName;
 
@@ -65,12 +59,12 @@ public abstract class CreateUnresolvedElementFix extends BaseIntentionAction imp
   protected abstract CreateUnresolvedElementFixContext createGenerateContext();
 
   @Override
-  public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+  public boolean isAvailable(ProblemDescriptor descriptor) {
     return createGenerateContext() != null;
   }
 
   @Override
-  public abstract LocalizeValue getText();
+  public abstract LocalizeValue getName();
 
   @RequiredReadAction
   public abstract void buildTemplate(CreateUnresolvedElementFixContext context,
@@ -84,7 +78,9 @@ public abstract class CreateUnresolvedElementFix extends BaseIntentionAction imp
 
   @Override
   @RequiredWriteAction
-  public void invoke(Project project, final Editor editor, PsiFile file) throws IncorrectOperationException {
+  public void applyFix(Project project, ProblemDescriptor descriptor) {
+    Editor editor = descriptor.getEditor();
+    PsiFile file = descriptor.getFile();
     PsiDocumentManager.getInstance(project).commitAllDocuments();
     final CreateUnresolvedElementFixContext generateContext = createGenerateContext();
     if (generateContext == null) {

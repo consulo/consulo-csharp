@@ -17,20 +17,19 @@
 package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.codeInsight.actions.RemoveModifierFix;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.psi.CSharpCodeBodyProxy;
 import consulo.csharp.lang.psi.CSharpMethodDeclaration;
 import consulo.csharp.lang.psi.CSharpModifier;
-import consulo.dotnet.psi.DotNetModifierList;
-import consulo.dotnet.psi.DotNetTypeDeclaration;
 import consulo.csharp.module.extension.CSharpLanguageVersion;
 import consulo.dotnet.psi.DotNetCodeBlockOwner;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.dotnet.psi.DotNetModifierList;
+import consulo.dotnet.psi.DotNetTypeDeclaration;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.*;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import org.jspecify.annotations.Nullable;
@@ -41,7 +40,7 @@ import org.jspecify.annotations.Nullable;
  * @since 18.11.14
  */
 public class CS0500 extends CompilerCheck<CSharpMethodDeclaration> {
-  public static class RemoveCodeBlockFix implements SyntheticIntentionAction {
+  public static class RemoveCodeBlockFix implements LocalQuickFix {
     private SmartPsiElementPointer<DotNetCodeBlockOwner> myPointer;
 
     public RemoveCodeBlockFix(DotNetCodeBlockOwner declaration) {
@@ -49,17 +48,22 @@ public class CS0500 extends CompilerCheck<CSharpMethodDeclaration> {
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
       return LocalizeValue.localizeTODO("Remove code block");
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return myPointer.getElement() != null;
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
       DotNetCodeBlockOwner element = myPointer.getElement();
       if (element == null) {
         return;

@@ -18,7 +18,6 @@ package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.impl.psi.CSharpContextUtil;
@@ -27,12 +26,11 @@ import consulo.csharp.lang.psi.CSharpReferenceExpressionEx;
 import consulo.csharp.module.extension.CSharpLanguageVersion;
 import consulo.dotnet.psi.DotNetExpression;
 import consulo.dotnet.psi.DotNetModifierListOwner;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.*;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
-
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -40,7 +38,7 @@ import org.jspecify.annotations.Nullable;
  * @since 31.12.14
  */
 public class CS0120 extends CompilerCheck<CSharpReferenceExpressionEx> {
-  public static class ReplaceQualifierByTypeFix implements SyntheticIntentionAction {
+  public static class ReplaceQualifierByTypeFix implements LocalQuickFix {
     private SmartPsiElementPointer<CSharpReferenceExpressionEx> myReferenceExpressionPointer;
 
     public ReplaceQualifierByTypeFix(CSharpReferenceExpressionEx referenceExpressionEx) {
@@ -50,7 +48,7 @@ public class CS0120 extends CompilerCheck<CSharpReferenceExpressionEx> {
 
     @Override
     @RequiredReadAction
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
       CSharpReferenceExpressionEx element = myReferenceExpressionPointer.getElement();
       if (element == null) {
         throw new IllegalArgumentException();
@@ -65,14 +63,19 @@ public class CS0120 extends CompilerCheck<CSharpReferenceExpressionEx> {
 
     @Override
     @RequiredReadAction
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       CSharpReferenceExpressionEx element = myReferenceExpressionPointer.getElement();
       return element != null && element.resolve() != null && element.getQualifier() != null;
     }
 
     @Override
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
     @RequiredWriteAction
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
       CSharpReferenceExpressionEx element = myReferenceExpressionPointer.getElement();
       if (element == null) {
         return;

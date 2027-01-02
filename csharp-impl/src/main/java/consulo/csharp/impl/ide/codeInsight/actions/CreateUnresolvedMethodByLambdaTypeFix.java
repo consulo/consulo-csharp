@@ -17,7 +17,6 @@
 package consulo.csharp.impl.ide.codeInsight.actions;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.component.util.localize.BundleBase;
 import consulo.csharp.impl.ide.liveTemplates.expression.ReturnStatementExpression;
 import consulo.csharp.impl.ide.liveTemplates.expression.TypeRefExpression;
 import consulo.csharp.impl.localize.CSharpErrorLocalize;
@@ -53,7 +52,7 @@ public class CreateUnresolvedMethodByLambdaTypeFix extends CreateUnresolvedEleme
 
     @Override
     @RequiredReadAction
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         String arguments = buildArgumentTypeRefs();
         if (arguments == null) {
             return LocalizeValue.empty();

@@ -25,13 +25,13 @@ import consulo.codeEditor.Editor;
 import consulo.component.util.Iconable;
 import consulo.csharp.impl.ide.codeInsight.actions.AddPrivateModifierFix;
 import consulo.csharp.lang.impl.ide.codeStyle.CSharpCodeGenerationStyle;
-import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.csharp.lang.psi.CSharpAccessModifier;
 import consulo.csharp.lang.psi.CSharpReferenceExpression;
 import consulo.csharp.lang.psi.CSharpTypeDeclaration;
 import consulo.dotnet.psi.DotNetFieldDeclaration;
 import consulo.dotnet.psi.DotNetModifier;
 import consulo.language.codeStyle.CodeStyleManager;
+import consulo.language.codeStyle.property.CodeStyleValues;
 import consulo.language.editor.WriteCommandAction;
 import consulo.language.editor.action.CodeInsightActionHandler;
 import consulo.language.icon.IconDescriptorUpdaters;
@@ -46,12 +46,12 @@ import consulo.ui.image.Image;
 import consulo.util.lang.StringUtil;
 import org.jspecify.annotations.Nullable;
 
-import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
 import java.util.List;
 import java.util.function.Function;
+import javax.swing.*;
 
 /**
  * @author VISTALL
@@ -155,7 +155,7 @@ public class GeneratePropertyHandler implements CodeInsightActionHandler
 						{
 							for(final DotNetFieldDeclaration fieldDeclaration : fieldDeclarations)
 							{
-								new AddPrivateModifierFix().invoke(project, editor, fieldDeclaration.getNameIdentifier());
+								new AddPrivateModifierFix().addModifiers(fieldDeclaration.getNameIdentifier());
 
 								final String propertyName = getPropertyName(project, fieldDeclaration.hasModifier(DotNetModifier.STATIC), fieldDeclaration.getName());
 								Query<PsiReference> search = ReferencesSearch.search(fieldDeclaration);

@@ -16,7 +16,6 @@
 
 package consulo.csharp.impl.ide.codeInsight.actions;
 
-import consulo.codeEditor.Editor;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.impl.psi.source.CSharpExpressionStatementImpl;
 import consulo.csharp.lang.impl.psi.source.CSharpMethodCallExpressionImpl;
@@ -24,11 +23,10 @@ import consulo.csharp.lang.impl.psi.source.resolve.util.CSharpMethodImplUtil;
 import consulo.csharp.lang.psi.CSharpReferenceExpression;
 import consulo.csharp.lang.psi.CSharpTypeDeclaration;
 import consulo.dotnet.psi.DotNetExpression;
-import consulo.language.editor.intention.PsiElementBaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.util.PsiTreeUtil;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.util.lang.StringUtil;
@@ -41,15 +39,23 @@ import java.util.List;
  * @author VISTALL
  * @since 26.03.14
  */
-public class ConvertToNormalCallFix extends PsiElementBaseIntentionAction implements SyntheticIntentionAction {
+public class ConvertToNormalCallFix implements LocalQuickFix {
+    private LocalizeValue myText = LocalizeValue.empty();
+
+    @Override
+    public LocalizeValue getName() {
+        return myText;
+    }
+
   public static ConvertToNormalCallFix INSTANCE = new ConvertToNormalCallFix();
 
   public ConvertToNormalCallFix() {
-    setText(LocalizeValue.localizeTODO("Convert to normal call"));
+    myText = LocalizeValue.localizeTODO("Convert to normal call");
   }
 
   @Override
-  public void invoke(Project project, Editor editor, PsiElement element) throws IncorrectOperationException {
+  public void applyFix(Project project, ProblemDescriptor descriptor) {
+    PsiElement element = descriptor.getFile().findElementAt(descriptor.getOffset());
     CSharpMethodCallExpressionImpl callExpression = PsiTreeUtil.getParentOfType(element, CSharpMethodCallExpressionImpl.class);
     assert callExpression != null;
     CSharpReferenceExpression referenceExpression = (CSharpReferenceExpression)callExpression.getCallExpression();
@@ -86,11 +92,5 @@ public class ConvertToNormalCallFix extends PsiElementBaseIntentionAction implem
     CSharpExpressionStatementImpl statement = (CSharpExpressionStatementImpl)CSharpFileFactory.createStatement(project, builder.toString());
 
     callExpression.replace(statement.getExpression());
-  }
-
-  @Override
-  public boolean isAvailable(
-    Project project, Editor editor, PsiElement element) {
-    return true;
   }
 }

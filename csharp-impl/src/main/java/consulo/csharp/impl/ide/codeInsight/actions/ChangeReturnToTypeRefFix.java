@@ -17,19 +17,17 @@
 package consulo.csharp.impl.ide.codeInsight.actions;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.localize.CSharpErrorLocalize;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.impl.psi.CSharpTypeRefPresentationUtil;
 import consulo.dotnet.psi.DotNetLikeMethodDeclaration;
 import consulo.dotnet.psi.DotNetType;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiDocumentManager;
-import consulo.language.psi.PsiFile;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 
@@ -37,7 +35,7 @@ import consulo.project.Project;
  * @author VISTALL
  * @since 30.12.14
  */
-public class ChangeReturnToTypeRefFix implements SyntheticIntentionAction {
+public class ChangeReturnToTypeRefFix implements LocalQuickFix {
   private final SmartPsiElementPointer<DotNetLikeMethodDeclaration> myMethodPointer;
   private final DotNetTypeRef myToTypeRef;
 
@@ -48,7 +46,7 @@ public class ChangeReturnToTypeRefFix implements SyntheticIntentionAction {
 
   @Override
   @RequiredReadAction
-  public LocalizeValue getText() {
+  public LocalizeValue getName() {
     DotNetLikeMethodDeclaration element = myMethodPointer.getElement();
     if (element == null) {
       return LocalizeValue.empty();
@@ -57,13 +55,18 @@ public class ChangeReturnToTypeRefFix implements SyntheticIntentionAction {
   }
 
   @Override
-  public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+  public boolean isAvailable(ProblemDescriptor descriptor) {
     return myMethodPointer.getElement() != null;
   }
 
   @Override
+  public boolean startInWriteAction() {
+    return false;
+  }
+
+  @Override
   @RequiredReadAction
-  public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+  public void applyFix(Project project, ProblemDescriptor descriptor) {
     PsiDocumentManager.getInstance(project).commitAllDocuments();
 
     DotNetLikeMethodDeclaration element = myMethodPointer.getElement();

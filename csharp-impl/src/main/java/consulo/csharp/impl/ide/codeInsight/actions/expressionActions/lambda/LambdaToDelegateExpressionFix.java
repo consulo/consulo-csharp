@@ -18,7 +18,8 @@ package consulo.csharp.impl.ide.codeInsight.actions.expressionActions.lambda;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.codeEditor.Editor;
+import consulo.csharp.impl.intention.localize.CSharpIntentionLocalize;
+import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.impl.psi.CSharpTypeRefPresentationUtil;
 import consulo.csharp.lang.impl.psi.source.CSharpBlockStatementImpl;
@@ -28,27 +29,48 @@ import consulo.csharp.lang.psi.CSharpModifier;
 import consulo.csharp.lang.psi.CSharpTokens;
 import consulo.dotnet.psi.DotNetExpression;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
+import consulo.language.Language;
 import consulo.language.ast.IElementType;
-import consulo.language.editor.intention.IntentionMetaData;
-import consulo.language.editor.intention.PsiElementBaseIntentionAction;
+import consulo.language.editor.intention.ElementIntentionTool;
+import consulo.language.editor.intention.IntentionContext;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiUtilCore;
 import consulo.language.psi.util.PsiTreeUtil;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.util.lang.StringUtil;
+import org.jspecify.annotations.Nullable;
 
 /**
  * @author VISTALL
  * @since 01.11.14
  */
 @ExtensionImpl
-@IntentionMetaData(ignoreId = "csharp.lambda.to.delegate", categories = "C#", fileExtensions = "cs")
-public class LambdaToDelegateExpressionFix extends PsiElementBaseIntentionAction {
+public class LambdaToDelegateExpressionFix extends ElementIntentionTool {
+  @Override
+  public String getId() {
+    return "csharp.lambda.to.delegate";
+  }
+
+  @Override
+  public Language getLanguage() {
+    return CSharpLanguage.INSTANCE;
+  }
+
+  @Override
+  public LocalizeValue[] getGroupPath() {
+    return new LocalizeValue[0];
+  }
+
+  @Override
+  public LocalizeValue getDescription() {
+    return CSharpIntentionLocalize.lambdaToDelegateExpressionDescription();
+  }
+
   @Override
   @RequiredReadAction
-  public void invoke(Project project, Editor editor, PsiElement element) throws IncorrectOperationException {
+  protected void applyFix(IntentionContext context, PsiElement element) {
+    Project project = context.project();
     CSharpLambdaExpressionImpl lambdaExpression = PsiTreeUtil.getParentOfType(element, CSharpLambdaExpressionImpl.class);
     assert lambdaExpression != null;
 
@@ -91,17 +113,17 @@ public class LambdaToDelegateExpressionFix extends PsiElementBaseIntentionAction
 
   @Override
   @RequiredReadAction
-  public boolean isAvailable(Project project, Editor editor, PsiElement element) {
+  protected @Nullable LocalizeValue getFixName(IntentionContext context, PsiElement element) {
     IElementType elementType = PsiUtilCore.getElementType(element);
     if (elementType == CSharpTokens.DARROW) {
       CSharpLambdaExpressionImpl lambdaExpression = PsiTreeUtil.getParentOfType(element, CSharpLambdaExpressionImpl.class);
-      return lambdaExpression != null && lambdaExpression.toTypeRef(true) != DotNetTypeRef.ERROR_TYPE;
+      return lambdaExpression != null && lambdaExpression.toTypeRef(true) != DotNetTypeRef.ERROR_TYPE ? getName() : null;
     }
-    return false;
+    return null;
   }
 
   @Override
-  public LocalizeValue getText() {
-    return LocalizeValue.localizeTODO("To delegate");
+  public LocalizeValue getName() {
+    return CSharpIntentionLocalize.lambdaToDelegateExpressionName();
   }
 }

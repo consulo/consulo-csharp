@@ -17,7 +17,6 @@
 package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.impl.psi.CSharpStubElements;
@@ -26,17 +25,14 @@ import consulo.csharp.module.extension.CSharpLanguageVersion;
 import consulo.dotnet.psi.DotNetType;
 import consulo.dotnet.psi.DotNetTypeList;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.util.collection.ArrayUtil;
-
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -44,21 +40,28 @@ import org.jspecify.annotations.Nullable;
  * @since 20.01.15
  */
 public class CS1722 extends CompilerCheck<DotNetTypeList> {
-  public static class MoveToFirstPositionFix extends BaseIntentionAction implements SyntheticIntentionAction {
+  public static class MoveToFirstPositionFix implements LocalQuickFix {
+    private LocalizeValue myText = LocalizeValue.empty();
+
     private SmartPsiElementPointer<DotNetType> myTypePointer;
+
+    @Override
+    public LocalizeValue getName() {
+        return myText;
+    }
 
     public MoveToFirstPositionFix(DotNetType baseType) {
       myTypePointer = SmartPointerManager.getInstance(baseType.getProject()).createSmartPsiElementPointer(baseType);
-      setText(LocalizeValue.localizeTODO("Place base type at first"));
+      myText = LocalizeValue.localizeTODO("Place base type at first");
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return myTypePointer.getElement() != null;
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
       DotNetType element = myTypePointer.getElement();
       if (element == null) {
         return;

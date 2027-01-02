@@ -41,7 +41,7 @@ public class CreateUnresolvedPropertyFix extends CreateUnresolvedFieldFix {
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return CSharpErrorLocalize.createProperty0Text(myReferenceName);
     }
 

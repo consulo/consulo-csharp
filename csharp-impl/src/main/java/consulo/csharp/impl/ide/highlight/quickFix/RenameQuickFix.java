@@ -17,14 +17,11 @@
 package consulo.csharp.impl.ide.highlight.quickFix;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
-import consulo.language.psi.PsiFile;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiNamedElement;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 
@@ -33,7 +30,14 @@ import consulo.project.Project;
  * @author VISTALL
  * @since 12.11.14
  */
-public class RenameQuickFix extends BaseIntentionAction implements SyntheticIntentionAction {
+public class RenameQuickFix implements LocalQuickFix {
+    private LocalizeValue myText = LocalizeValue.empty();
+
+    @Override
+    public LocalizeValue getName() {
+        return myText;
+    }
+
   private final String myNewName;
   private final SmartPsiElementPointer<PsiNamedElement> myPointer;
 
@@ -41,16 +45,16 @@ public class RenameQuickFix extends BaseIntentionAction implements SyntheticInte
   public RenameQuickFix(String newName, PsiNamedElement namedElement) {
     myNewName = newName;
     myPointer = SmartPointerManager.getInstance(namedElement.getProject()).createSmartPsiElementPointer(namedElement);
-    setText(LocalizeValue.localizeTODO("Rename '" + namedElement.getName() + "' to '" + myNewName + "'"));
+    myText = LocalizeValue.localizeTODO("Rename '" + namedElement.getName() + "' to '" + myNewName + "'");
   }
 
   @Override
-  public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+  public boolean isAvailable(ProblemDescriptor descriptor) {
     return myPointer.getElement() != null;
   }
 
   @Override
-  public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+  public void applyFix(Project project, ProblemDescriptor descriptor) {
     PsiNamedElement element = myPointer.getElement();
     if (element == null) {
       return;

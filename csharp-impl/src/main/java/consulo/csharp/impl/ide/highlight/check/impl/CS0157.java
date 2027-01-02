@@ -17,23 +17,20 @@
 package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.impl.psi.source.CSharpFinallyStatementImpl;
+import consulo.csharp.lang.impl.psi.source.CSharpReturnStatementImpl;
 import consulo.csharp.lang.impl.psi.source.CSharpYieldStatementImpl;
 import consulo.csharp.lang.psi.CSharpSimpleLikeMethodAsElement;
-import consulo.csharp.lang.impl.psi.source.CSharpReturnStatementImpl;
 import consulo.csharp.module.extension.CSharpLanguageVersion;
-import consulo.language.editor.intention.SyntheticIntentionAction;
-import consulo.language.psi.PsiFile;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
 import consulo.language.psi.util.PsiTreeUtil;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
-
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -41,7 +38,7 @@ import org.jspecify.annotations.Nullable;
  * @since 01.01.15
  */
 public class CS0157 extends CompilerCheck<CSharpReturnStatementImpl> {
-  public static class RemoveReturnStatementFix implements SyntheticIntentionAction {
+  public static class RemoveReturnStatementFix implements LocalQuickFix {
     private SmartPsiElementPointer<CSharpReturnStatementImpl> myPointer;
 
     public RemoveReturnStatementFix(CSharpReturnStatementImpl declaration) {
@@ -49,17 +46,22 @@ public class CS0157 extends CompilerCheck<CSharpReturnStatementImpl> {
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
       return LocalizeValue.localizeTODO("Remove return statement");
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return myPointer.getElement() != null;
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
       CSharpReturnStatementImpl element = myPointer.getElement();
       if (element == null) {
         return;

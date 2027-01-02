@@ -1,0 +1,4 @@
+delegate.to.lambda.expression.name:
+    text: To lambda
+lambda.to.delegate.expression.name:
+    text: To delegate

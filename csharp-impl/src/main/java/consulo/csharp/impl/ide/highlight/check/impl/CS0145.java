@@ -29,16 +29,14 @@ import consulo.dotnet.psi.DotNetExpression;
 import consulo.dotnet.psi.DotNetVariable;
 import consulo.dotnet.psi.resolve.DotNetTypeRefUtil;
 import consulo.language.ast.ASTNode;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.impl.ast.TreeElement;
 import consulo.language.impl.psi.CodeEditUtil;
 import consulo.language.psi.*;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
-
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -46,21 +44,28 @@ import org.jspecify.annotations.Nullable;
  * @since 19.12.14
  */
 public class CS0145 extends CompilerCheck<DotNetVariable> {
-  public static class RemoveConstKeywordFix extends BaseIntentionAction implements SyntheticIntentionAction {
+  public static class RemoveConstKeywordFix implements LocalQuickFix {
+    private LocalizeValue myText = LocalizeValue.empty();
+
     private SmartPsiElementPointer<DotNetVariable> myVariablePointer;
+
+    @Override
+    public LocalizeValue getName() {
+        return myText;
+    }
 
     public RemoveConstKeywordFix(DotNetVariable element) {
       myVariablePointer = SmartPointerManager.getInstance(element.getProject()).createSmartPsiElementPointer(element);
-      setText(LocalizeValue.localizeTODO("Remove 'const' keyword"));
+      myText = LocalizeValue.localizeTODO("Remove 'const' keyword");
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return myVariablePointer.getElement() != null;
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
       DotNetVariable element = myVariablePointer.getElement();
       if (element == null) {
         return;
@@ -81,7 +86,7 @@ public class CS0145 extends CompilerCheck<DotNetVariable> {
     }
   }
 
-  public static class InitializeConstantFix implements SyntheticIntentionAction {
+  public static class InitializeConstantFix implements LocalQuickFix {
     private SmartPsiElementPointer<DotNetVariable> myVariablePointer;
 
     public InitializeConstantFix(DotNetVariable element) {
@@ -89,19 +94,25 @@ public class CS0145 extends CompilerCheck<DotNetVariable> {
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
       return LocalizeValue.localizeTODO("Initialize constant");
     }
 
     @Override
     @RequiredUIAccess
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return myVariablePointer.getElement() != null;
     }
 
     @Override
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
     @RequiredUIAccess
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
+      Editor editor = descriptor.getEditor();
       DotNetVariable element = myVariablePointer.getElement();
       if (element == null) {
         return;

@@ -17,19 +17,16 @@
 package consulo.csharp.impl.ide.codeInsight.actions;
 
 import consulo.annotation.access.RequiredWriteAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.lang.impl.psi.CSharpTokenSets;
 import consulo.dotnet.psi.DotNetExpression;
 import consulo.dotnet.psi.DotNetParameter;
 import consulo.dotnet.psi.DotNetVariable;
 import consulo.language.ast.ASTNode;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiDocumentManager;
-import consulo.language.psi.PsiFile;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 
@@ -38,23 +35,30 @@ import consulo.project.Project;
  * @author VISTALL
  * @since 24.05.2015
  */
-public class RemoveVariableInitializer extends BaseIntentionAction implements SyntheticIntentionAction {
+public class RemoveVariableInitializer implements LocalQuickFix {
+    private LocalizeValue myText = LocalizeValue.empty();
+
+    @Override
+    public LocalizeValue getName() {
+        return myText;
+    }
+
   private SmartPsiElementPointer<DotNetVariable> myPointer;
 
   public RemoveVariableInitializer(DotNetVariable variable) {
     myPointer = SmartPointerManager.getInstance(variable.getProject()).createSmartPsiElementPointer(variable);
-    setText(variable instanceof DotNetParameter ? LocalizeValue.localizeTODO("Remove initializer") : LocalizeValue.localizeTODO("Remove default value"));
+    myText = variable instanceof DotNetParameter ? LocalizeValue.localizeTODO("Remove initializer") : LocalizeValue.localizeTODO("Remove default value");
   }
 
   @Override
-  public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+  public boolean isAvailable(ProblemDescriptor descriptor) {
     DotNetVariable element = myPointer.getElement();
     return element != null && element.getInitializer() != null;
   }
 
   @Override
   @RequiredWriteAction
-  public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+  public void applyFix(Project project, ProblemDescriptor descriptor) {
     DotNetVariable element = myPointer.getElement();
     if (element == null) {
       return;

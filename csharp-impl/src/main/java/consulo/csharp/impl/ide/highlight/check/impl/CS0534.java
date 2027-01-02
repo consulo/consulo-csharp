@@ -28,15 +28,14 @@ import consulo.csharp.lang.psi.CSharpTypeDeclaration;
 import consulo.csharp.module.extension.CSharpLanguageVersion;
 import consulo.dotnet.psi.DotNetModifierListOwner;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
 import consulo.util.collection.SmartList;
-
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
@@ -47,14 +46,14 @@ import java.util.List;
  * @since 16.12.14
  */
 public class CS0534 extends CompilerCheck<CSharpTypeDeclaration> {
-  public static class ImplementMembersQuickFix implements SyntheticIntentionAction {
+  public static class ImplementMembersQuickFix implements LocalQuickFix {
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
       return LocalizeValue.localizeTODO("Implement members");
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return true;
     }
 
@@ -65,7 +64,9 @@ public class CS0534 extends CompilerCheck<CSharpTypeDeclaration> {
 
     @Override
     @RequiredUIAccess
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
+      Editor editor = descriptor.getEditor();
+      PsiFile file = descriptor.getFile();
       new GenerateImplementMemberHandler().invoke(project, editor, file);
     }
   }

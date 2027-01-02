@@ -16,7 +16,6 @@
 
 package consulo.csharp.impl.ide.codeInsight.actions;
 
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.localize.CSharpErrorLocalize;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.impl.psi.CSharpTypeRefPresentationUtil;
@@ -25,11 +24,10 @@ import consulo.dotnet.psi.DotNetExpression;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
 import consulo.dotnet.psi.resolve.DotNetTypeRefUtil;
 import consulo.language.editor.WriteCommandAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
-import consulo.language.psi.PsiFile;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
@@ -38,7 +36,7 @@ import consulo.ui.annotation.RequiredUIAccess;
  * @author VISTALL
  * @since 30.12.14
  */
-public class CastExpressionToTypeRef implements SyntheticIntentionAction {
+public class CastExpressionToTypeRef implements LocalQuickFix {
     protected final SmartPsiElementPointer<DotNetExpression> myExpressionPointer;
     protected final DotNetTypeRef myExpectedTypeRef;
 
@@ -49,7 +47,7 @@ public class CastExpressionToTypeRef implements SyntheticIntentionAction {
 
     @Override
     @RequiredUIAccess
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         DotNetExpression element = myExpressionPointer.getElement();
         if (element == null) {
             return LocalizeValue.empty();
@@ -59,7 +57,7 @@ public class CastExpressionToTypeRef implements SyntheticIntentionAction {
 
     @Override
     @RequiredUIAccess
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
         if (myExpectedTypeRef == DotNetTypeRef.UNKNOWN_TYPE) {
             return false;
         }
@@ -75,8 +73,13 @@ public class CastExpressionToTypeRef implements SyntheticIntentionAction {
     }
 
     @Override
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
     @RequiredUIAccess
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
         DotNetExpression element = myExpressionPointer.getElement();
         if (element == null) {
             return;

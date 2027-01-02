@@ -18,19 +18,45 @@ package consulo.csharp.impl.ide.codeInsight.actions;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.component.ExtensionImpl;
+import consulo.csharp.impl.intention.localize.CSharpIntentionLocalize;
+import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.lang.psi.CSharpModifier;
 import consulo.dotnet.psi.DotNetModifier;
 import consulo.dotnet.psi.DotNetModifierListOwner;
-import consulo.language.editor.intention.IntentionMetaData;
+import consulo.language.Language;
+import consulo.localize.LocalizeValue;
 
 /**
  * @author VISTALL
  * @since 31.08.14
  */
 @ExtensionImpl
-@IntentionMetaData(ignoreId = "csharp.add.internal.modifier", categories = "C#", fileExtensions = "cs")
 public class AddInternalModifierFix extends AddAccessModifierFix
 {
+	@Override
+	public String getId()
+	{
+		return "csharp.add.internal.modifier";
+	}
+
+	@Override
+	public Language getLanguage()
+	{
+		return CSharpLanguage.INSTANCE;
+	}
+
+	@Override
+	public LocalizeValue[] getGroupPath()
+	{
+		return new LocalizeValue[0];
+	}
+
+	@Override
+	public LocalizeValue getDescription()
+	{
+		return CSharpIntentionLocalize.addInternalModifierDescription();
+	}
+
 	public AddInternalModifierFix()
 	{
 		super(CSharpModifier.INTERNAL);

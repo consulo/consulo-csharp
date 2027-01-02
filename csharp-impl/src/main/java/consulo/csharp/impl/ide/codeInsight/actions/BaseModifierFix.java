@@ -17,16 +17,14 @@
 package consulo.csharp.impl.ide.codeInsight.actions;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.dotnet.psi.DotNetModifier;
 import consulo.dotnet.psi.DotNetModifierList;
 import consulo.dotnet.psi.DotNetModifierListOwner;
 import consulo.language.editor.WriteCommandAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
-import consulo.language.psi.PsiFile;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.util.lang.StringUtil;
@@ -36,7 +34,7 @@ import org.jspecify.annotations.Nullable;
  * @author VISTALL
  * @since 18.11.14
  */
-public abstract class BaseModifierFix implements SyntheticIntentionAction {
+public abstract class BaseModifierFix implements LocalQuickFix {
     private final DotNetModifier[] myModifiers;
     private final SmartPsiElementPointer<DotNetModifierListOwner> myModifierElementOwnerPointer;
 
@@ -56,7 +54,7 @@ public abstract class BaseModifierFix implements SyntheticIntentionAction {
     public abstract void doAction(DotNetModifierList modifierList, DotNetModifier modifier);
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         if (myModifiers.length == 1) {
             return LocalizeValue.localizeTODO(getActionName() + " '" + myModifiers[0].getPresentableText() + "' modifier");
         }
@@ -68,7 +66,7 @@ public abstract class BaseModifierFix implements SyntheticIntentionAction {
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile psiFile) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
         DotNetModifierList modifierList = getModifierList();
         if (modifierList == null) {
             return false;
@@ -84,7 +82,12 @@ public abstract class BaseModifierFix implements SyntheticIntentionAction {
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiFile psiFile) throws IncorrectOperationException {
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
         WriteCommandAction.runWriteCommandAction(project, () ->
         {
             DotNetModifierList modifierList = getModifierList();

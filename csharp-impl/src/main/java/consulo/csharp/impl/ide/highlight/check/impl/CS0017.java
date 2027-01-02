@@ -18,7 +18,6 @@ package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.psi.CSharpMethodDeclaration;
@@ -29,19 +28,16 @@ import consulo.dotnet.module.extension.DotNetMutableModuleExtension;
 import consulo.dotnet.module.extension.DotNetSimpleModuleExtension;
 import consulo.dotnet.psi.DotNetRunUtil;
 import consulo.dotnet.psi.DotNetTypeDeclaration;
-import consulo.language.editor.intention.PsiElementBaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.editor.intention.preview.IntentionPreviewInfo;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
-import consulo.language.util.IncorrectOperationException;
 import consulo.language.util.ModuleUtilCore;
 import consulo.localize.LocalizeValue;
 import consulo.module.content.ModuleRootManager;
 import consulo.module.content.layer.ModifiableRootModel;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
-
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -49,18 +45,26 @@ import org.jspecify.annotations.Nullable;
  * @since 17.04.2016
  */
 public class CS0017 extends CompilerCheck<CSharpMethodDeclaration> {
-  public static class SetMainTypeFix extends PsiElementBaseIntentionAction implements SyntheticIntentionAction {
+  public static class SetMainTypeFix implements LocalQuickFix {
+    private LocalizeValue myText = LocalizeValue.empty();
+
     private final String myVmQName;
+
+    @Override
+    public LocalizeValue getName() {
+        return myText;
+    }
 
     @RequiredReadAction
     public SetMainTypeFix(DotNetTypeDeclaration typeDeclaration) {
       myVmQName = typeDeclaration.getVmQName();
-      setText(LocalizeValue.localizeTODO("Set main to '" + myVmQName + "'"));
+      myText = LocalizeValue.localizeTODO("Set main to '" + myVmQName + "'");
     }
 
     @Override
     @RequiredWriteAction
-    public void invoke(Project project, Editor editor, PsiElement element) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
+      PsiElement element = descriptor.getFile().findElementAt(descriptor.getOffset());
       DotNetModuleExtension<?> extension = ModuleUtilCore.getExtension(element, DotNetModuleExtension.class);
       if (extension == null || extension.getMainType() != null) {
         return;
@@ -79,13 +83,14 @@ public class CS0017 extends CompilerCheck<CSharpMethodDeclaration> {
 
     @Override
     @RequiredReadAction
-    public IntentionPreviewInfo generatePreview(Project project, Editor editor, PsiFile psiFile) {
+    public IntentionPreviewInfo generatePreview(Project project, ProblemDescriptor previewDescriptor) {
       return IntentionPreviewInfo.EMPTY;
     }
 
     @Override
     @RequiredUIAccess
-    public boolean isAvailable(Project project, Editor editor, PsiElement element) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
+      PsiElement element = descriptor.getFile().findElementAt(descriptor.getOffset());
       DotNetModuleExtension extension = ModuleUtilCore.getExtension(element, DotNetModuleExtension.class);
       return extension != null && extension.getMainType() == null;
     }

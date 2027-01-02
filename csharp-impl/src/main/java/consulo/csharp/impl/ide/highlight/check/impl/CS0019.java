@@ -18,7 +18,6 @@ package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
@@ -35,19 +34,17 @@ import consulo.dotnet.psi.DotNetGenericParameter;
 import consulo.dotnet.psi.DotNetTypeDeclaration;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
 import consulo.language.ast.IElementType;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.util.collection.MultiMap;
 import consulo.util.lang.Pair;
-
 import org.jspecify.annotations.Nullable;
+
 import java.util.Arrays;
 import java.util.Collection;
 
@@ -56,22 +53,29 @@ import java.util.Collection;
  * @since 13.04.2016
  */
 public class CS0019 extends CompilerCheck<CSharpBinaryExpressionImpl> {
-  public static class ReplaceByEqualsCallFix extends BaseIntentionAction implements SyntheticIntentionAction {
+  public static class ReplaceByEqualsCallFix implements LocalQuickFix {
+    private LocalizeValue myText = LocalizeValue.empty();
+
     private SmartPsiElementPointer<CSharpBinaryExpressionImpl> myElementPointer;
+
+    @Override
+    public LocalizeValue getName() {
+        return myText;
+    }
 
     public ReplaceByEqualsCallFix(CSharpBinaryExpressionImpl element) {
       myElementPointer = SmartPointerManager.getInstance(element.getProject()).createSmartPsiElementPointer(element);
-      setText(LocalizeValue.localizeTODO("Replace by 'Equals()' call"));
+      myText = LocalizeValue.localizeTODO("Replace by 'Equals()' call");
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return myElementPointer.getElement() != null;
     }
 
     @Override
     @RequiredWriteAction
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
       CSharpBinaryExpressionImpl element = myElementPointer.getElement();
       if (element == null) {
         return;

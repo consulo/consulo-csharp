@@ -17,7 +17,6 @@
 package consulo.csharp.impl.ide.codeInsight.actions;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.component.util.localize.BundleBase;
 import consulo.csharp.impl.ide.completion.expected.ExpectedTypeInfo;
 import consulo.csharp.impl.ide.completion.expected.ExpectedTypeVisitor;
 import consulo.csharp.impl.ide.liveTemplates.expression.TypeRefExpression;
@@ -120,7 +119,7 @@ public class CreateUnresolvedFieldFix extends CreateUnresolvedElementFix {
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return CSharpErrorLocalize.createField0Text(myReferenceName);
     }
 

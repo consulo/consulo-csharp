@@ -45,15 +45,15 @@ import consulo.dotnet.psi.resolve.DotNetShortNameSearcher;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
 import consulo.language.editor.AutoImportHelper;
 import consulo.language.editor.hint.HintManager;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.editor.intention.HighPriorityAction;
 import consulo.language.editor.intention.HintAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
 import consulo.language.psi.util.PsiTreeUtil;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.module.Module;
 import consulo.msil.lang.psi.MsilClassEntry;
@@ -69,7 +69,7 @@ import java.util.function.Predicate;
  * @author VISTALL
  * @since 2013-12-30
  */
-public class UsingNamespaceFix implements HintAction, HighPriorityAction, SyntheticIntentionAction {
+public class UsingNamespaceFix implements HintAction, HighPriorityAction, LocalQuickFix {
     enum PopupResult {
         NOT_AVAILABLE,
         SHOW_HIT,
@@ -385,13 +385,13 @@ public class UsingNamespaceFix implements HintAction, HighPriorityAction, Synthe
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return CSharpErrorLocalize.addUsing();
     }
 
     @Override
     @RequiredReadAction
-    public boolean isAvailable(Project project, Editor editor, PsiFile psiFile) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
         CSharpReferenceExpression element = myRefPointer.getElement();
         if (element == null) {
             return false;
@@ -401,7 +401,7 @@ public class UsingNamespaceFix implements HintAction, HighPriorityAction, Synthe
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiFile psiFile) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
     }
 
     @Override

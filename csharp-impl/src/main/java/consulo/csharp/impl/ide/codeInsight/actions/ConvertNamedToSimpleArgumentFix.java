@@ -16,18 +16,15 @@
 
 package consulo.csharp.impl.ide.codeInsight.actions;
 
-import consulo.codeEditor.Editor;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.impl.psi.source.CSharpMethodCallExpressionImpl;
 import consulo.csharp.lang.psi.CSharpCallArgument;
 import consulo.csharp.lang.psi.CSharpNamedCallArgument;
 import consulo.dotnet.psi.DotNetExpression;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
-import consulo.language.psi.PsiFile;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 
@@ -36,21 +33,28 @@ import consulo.project.Project;
  * @author VISTALL
  * @since 28.03.2015
  */
-public class ConvertNamedToSimpleArgumentFix extends BaseIntentionAction implements SyntheticIntentionAction {
+public class ConvertNamedToSimpleArgumentFix implements LocalQuickFix {
+    private LocalizeValue myText = LocalizeValue.empty();
+
+    @Override
+    public LocalizeValue getName() {
+        return myText;
+    }
+
   private SmartPsiElementPointer<CSharpNamedCallArgument> myPointer;
 
   public ConvertNamedToSimpleArgumentFix(CSharpNamedCallArgument element) {
-    setText(LocalizeValue.localizeTODO("Convert to simple argument"));
+    myText = LocalizeValue.localizeTODO("Convert to simple argument");
     myPointer = SmartPointerManager.getInstance(element.getProject()).createSmartPsiElementPointer(element);
   }
 
   @Override
-  public boolean isAvailable(Project project, Editor editor, PsiFile psiFile) {
+  public boolean isAvailable(ProblemDescriptor descriptor) {
     return myPointer.getElement() != null;
   }
 
   @Override
-  public void invoke(Project project, Editor editor, PsiFile psiFile) throws IncorrectOperationException {
+  public void applyFix(Project project, ProblemDescriptor descriptor) {
     CSharpNamedCallArgument element = myPointer.getElement();
     if (element == null) {
       return;

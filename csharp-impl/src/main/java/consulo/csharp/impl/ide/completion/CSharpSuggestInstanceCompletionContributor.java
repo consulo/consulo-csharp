@@ -49,6 +49,7 @@ import consulo.language.Language;
 import consulo.language.codeStyle.CodeStyleManager;
 import consulo.language.editor.completion.*;
 import consulo.language.editor.completion.lookup.*;
+import consulo.language.editor.intention.IntentionContext;
 import consulo.language.icon.IconDescriptorUpdaters;
 import consulo.language.pattern.StandardPatterns;
 import consulo.language.psi.PsiElement;
@@ -61,8 +62,8 @@ import consulo.util.collection.ContainerUtil;
 import consulo.util.dataholder.Key;
 import consulo.util.lang.Pair;
 import consulo.util.lang.StringUtil;
-
 import org.jspecify.annotations.Nullable;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -152,7 +153,9 @@ public class CSharpSuggestInstanceCompletionContributor extends CompletionContri
 
 						if(ref != null)
 						{
-							new CreateUnresolvedMethodByLambdaTypeFix(ref, typeResolveResult).invoke(ref.getProject(), insertionContext.getEditor(), ref.getContainingFile());
+							CreateUnresolvedMethodByLambdaTypeFix fix = new CreateUnresolvedMethodByLambdaTypeFix(ref, typeResolveResult);
+							IntentionContext context = IntentionContext.of(ref.getProject(), insertionContext.getEditor(), ref.getContainingFile());
+							fix.applyFix(ref.getProject(), context.createDescriptor(fix));
 						}
 					});
 				});

@@ -17,7 +17,6 @@
 package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
@@ -26,16 +25,13 @@ import consulo.csharp.module.extension.CSharpLanguageVersion;
 import consulo.dotnet.psi.DotNetType;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
 import consulo.dotnet.psi.resolve.DotNetTypeResolveResult;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
-import consulo.language.psi.PsiFile;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
-
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -43,21 +39,28 @@ import org.jspecify.annotations.Nullable;
  * @since 15.09.14
  */
 public class CS0453 extends CompilerCheck<DotNetType> {
-  public static class DeleteQuestMarkQuickFix extends BaseIntentionAction implements SyntheticIntentionAction {
+  public static class DeleteQuestMarkQuickFix implements LocalQuickFix {
+    private LocalizeValue myText = LocalizeValue.empty();
+
     private SmartPsiElementPointer<CSharpNullableType> myPointer;
+
+    @Override
+    public LocalizeValue getName() {
+        return myText;
+    }
 
     public DeleteQuestMarkQuickFix(CSharpNullableType nullableType) {
       myPointer = SmartPointerManager.getInstance(nullableType.getProject()).createSmartPsiElementPointer(nullableType);
-      setText(LocalizeValue.localizeTODO("Remove '?'"));
+      myText = LocalizeValue.localizeTODO("Remove '?'");
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return myPointer.getElement() != null;
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
       CSharpNullableType element = myPointer.getElement();
       if (element == null) {
         return;

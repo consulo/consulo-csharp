@@ -31,7 +31,6 @@ import consulo.dotnet.psi.DotNetExpression;
 import consulo.dotnet.psi.DotNetParameter;
 import consulo.language.editor.inspection.ProblemHighlightType;
 import consulo.language.editor.inspection.ProblemsHolder;
-import consulo.language.editor.intention.IntentionWrapper;
 import consulo.language.editor.rawHighlight.HighlightDisplayLevel;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiElementVisitor;
@@ -89,7 +88,7 @@ public class UnnecessaryNamedArgumentInspection extends CSharpGeneralLocalInspec
                 if (positionInCall == positionInParameterList) {
                     CSharpReferenceExpression argumentNameReference = argument.getArgumentNameReference();
                     holder.registerProblem(argumentNameReference, "Unnecessary argument name specific", ProblemHighlightType.LIKE_UNUSED_SYMBOL,
-                        new IntentionWrapper(new ConvertNamedToSimpleArgumentFix(argument), owner.getContainingFile()));
+                        new ConvertNamedToSimpleArgumentFix(argument));
                 }
             }
         };

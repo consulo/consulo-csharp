@@ -16,9 +16,11 @@
 
 package consulo.csharp.impl.ide.codeInsight.actions;
 
+import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
 import consulo.annotation.component.ExtensionImpl;
-import consulo.codeEditor.Editor;
+import consulo.csharp.impl.intention.localize.CSharpIntentionLocalize;
+import consulo.csharp.lang.CSharpLanguage;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.psi.CSharpFieldDeclaration;
 import consulo.csharp.lang.psi.CSharpPropertyDeclaration;
@@ -28,14 +30,15 @@ import consulo.dotnet.psi.DotNetExpression;
 import consulo.dotnet.psi.DotNetModifierList;
 import consulo.dotnet.psi.DotNetModifierListOwner;
 import consulo.dotnet.psi.DotNetType;
-import consulo.language.editor.intention.IntentionMetaData;
-import consulo.language.editor.intention.PsiElementBaseIntentionAction;
+import consulo.language.Language;
+import consulo.language.editor.intention.ElementIntentionTool;
+import consulo.language.editor.intention.IntentionContext;
 import consulo.language.psi.PsiElement;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
 import consulo.util.lang.StringUtil;
+import org.jspecify.annotations.Nullable;
 
 
 /**
@@ -43,15 +46,36 @@ import consulo.util.lang.StringUtil;
  * @since 07.03.2016
  */
 @ExtensionImpl
-@IntentionMetaData(ignoreId = "csharp.convert.property.to.field", categories = "C#", fileExtensions = "cs")
-public class ConvertToPropertyFieldFix extends PsiElementBaseIntentionAction {
-  public ConvertToPropertyFieldFix() {
-    setText(LocalizeValue.localizeTODO("Convert to property"));
+public class ConvertToPropertyFieldFix extends ElementIntentionTool {
+  @Override
+  public String getId() {
+    return "csharp.convert.property.to.field";
+  }
+
+  @Override
+  public Language getLanguage() {
+    return CSharpLanguage.INSTANCE;
+  }
+
+  @Override
+  public LocalizeValue[] getGroupPath() {
+    return new LocalizeValue[0];
+  }
+
+  @Override
+  public LocalizeValue getDescription() {
+    return CSharpIntentionLocalize.convertToPropertyFieldDescription();
+  }
+
+  @Override
+  public LocalizeValue getName() {
+    return LocalizeValue.localizeTODO("Convert to property");
   }
 
   @Override
   @RequiredWriteAction
-  public void invoke(Project project, Editor editor, PsiElement element) throws IncorrectOperationException {
+  protected void applyFix(IntentionContext context, PsiElement element) {
+    Project project = context.project();
     DotNetModifierListOwner owner = CSharpIntentionUtil.findOwner(element);
     if (!(owner instanceof CSharpFieldDeclaration)) {
       return;
@@ -89,8 +113,9 @@ public class ConvertToPropertyFieldFix extends PsiElementBaseIntentionAction {
 
   @Override
   @RequiredUIAccess
-  public boolean isAvailable(Project project, Editor editor, PsiElement element) {
+  @RequiredReadAction
+  protected @Nullable LocalizeValue getFixName(IntentionContext context, PsiElement element) {
     DotNetModifierListOwner owner = CSharpIntentionUtil.findOwner(element);
-    return owner != null && owner instanceof CSharpFieldDeclaration && owner.isWritable();
+    return owner != null && owner instanceof CSharpFieldDeclaration && owner.isWritable() ? getName() : null;
   }
 }

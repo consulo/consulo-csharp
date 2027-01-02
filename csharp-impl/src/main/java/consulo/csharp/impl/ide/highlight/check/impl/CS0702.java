@@ -17,7 +17,6 @@
 package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
@@ -30,17 +29,16 @@ import consulo.dotnet.DotNetTypes;
 import consulo.dotnet.psi.DotNetType;
 import consulo.dotnet.psi.DotNetTypeDeclaration;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiDocumentManager;
-import consulo.language.psi.PsiFile;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.util.lang.Pair;
-
 import org.jspecify.annotations.Nullable;
+
 import java.util.HashMap;
 import java.util.Map;
 
@@ -49,7 +47,7 @@ import java.util.Map;
  * @since 04.12.14
  */
 public class CS0702 extends CompilerCheck<CSharpGenericConstraintTypeValue> {
-  public static class ReplaceConstraintFix implements SyntheticIntentionAction {
+  public static class ReplaceConstraintFix implements LocalQuickFix {
     private final String myKeywordForReplace;
     private final SmartPsiElementPointer<CSharpGenericConstraintTypeValue> myPointer;
 
@@ -59,17 +57,22 @@ public class CS0702 extends CompilerCheck<CSharpGenericConstraintTypeValue> {
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
       return LocalizeValue.localizeTODO("Replace by '" + myKeywordForReplace + "' constraint");
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return myPointer.getElement() != null;
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
       CSharpGenericConstraintTypeValue element = myPointer.getElement();
       if (element == null) {
         return;

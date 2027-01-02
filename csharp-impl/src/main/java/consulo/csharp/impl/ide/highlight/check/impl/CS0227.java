@@ -18,7 +18,6 @@ package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
 import consulo.annotation.access.RequiredWriteAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.codeInsight.actions.RemoveModifierFix;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
@@ -31,10 +30,10 @@ import consulo.csharp.module.extension.CSharpSimpleMutableModuleExtension;
 import consulo.dotnet.psi.DotNetElement;
 import consulo.dotnet.psi.DotNetModifierList;
 import consulo.dotnet.psi.DotNetModifierListOwner;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
-import consulo.language.util.IncorrectOperationException;
 import consulo.language.util.ModuleUtilCore;
 import consulo.localize.LocalizeValue;
 import consulo.module.Module;
@@ -49,22 +48,29 @@ import org.jspecify.annotations.Nullable;
  * @since 15.05.14
  */
 public class CS0227 extends CompilerCheck<DotNetElement> {
-  public static class AllowUnsafeCodeFix implements SyntheticIntentionAction {
+  public static class AllowUnsafeCodeFix implements LocalQuickFix {
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
       return LocalizeValue.localizeTODO("Allow unsafe code");
     }
 
     @Override
     @RequiredUIAccess
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
+      PsiFile file = descriptor.getFile();
       CSharpSimpleModuleExtension extension = ModuleUtilCore.getExtension(file, CSharpSimpleModuleExtension.class);
       return extension != null && !extension.isAllowUnsafeCode();
     }
 
     @Override
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
     @RequiredWriteAction
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
+      PsiFile file = descriptor.getFile();
       Module moduleForPsiElement = ModuleUtilCore.findModuleForPsiElement(file);
       if (moduleForPsiElement == null) {
         return;

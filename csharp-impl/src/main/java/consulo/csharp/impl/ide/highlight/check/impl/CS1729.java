@@ -33,7 +33,7 @@ import consulo.dotnet.psi.DotNetNamedElement;
 import consulo.dotnet.psi.DotNetQualifiedElement;
 import consulo.dotnet.psi.DotNetTypeDeclaration;
 import consulo.dotnet.psi.resolve.DotNetGenericExtractor;
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
+import consulo.language.editor.inspection.EditorQuickFixOnPsiElement;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.localize.LocalizeValue;
@@ -50,7 +50,7 @@ import java.util.Optional;
  * @since 01-Nov-17
  */
 public class CS1729 extends CompilerCheck<DotNetQualifiedElement> {
-    public static class GenerateConstructorFix extends LocalQuickFixAndIntentionActionOnPsiElement {
+    public static class GenerateConstructorFix extends EditorQuickFixOnPsiElement {
         private GenerateConstructorHandler myHandler = new GenerateConstructorHandler();
 
         protected GenerateConstructorFix(@Nullable PsiElement element) {
@@ -61,7 +61,7 @@ public class CS1729 extends CompilerCheck<DotNetQualifiedElement> {
         @RequiredUIAccess
         public void invoke(Project project,
                            PsiFile psiFile,
-                           @Nullable Editor editor,
+                           Editor editor,
                            PsiElement psiElement,
                            PsiElement psiElement1) {
             myHandler.invoke(project, editor, psiFile);

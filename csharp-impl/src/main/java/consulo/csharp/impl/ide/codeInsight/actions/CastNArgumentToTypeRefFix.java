@@ -37,7 +37,7 @@ public class CastNArgumentToTypeRefFix extends CastExpressionToTypeRef {
 
     @RequiredUIAccess
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         DotNetExpression element = myExpressionPointer.getElement();
         if (element == null) {
             return LocalizeValue.empty();

@@ -17,7 +17,6 @@
 package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
@@ -27,9 +26,9 @@ import consulo.csharp.lang.psi.CSharpReferenceExpression;
 import consulo.csharp.lang.psi.CSharpReferenceExpressionEx;
 import consulo.csharp.lang.psi.CSharpTypeDeclaration;
 import consulo.csharp.module.extension.CSharpLanguageVersion;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.*;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.util.lang.Comparing;
@@ -41,7 +40,7 @@ import org.jspecify.annotations.Nullable;
  * @since 18.01.15
  */
 public class CS1614 extends CompilerCheck<CSharpAttribute> {
-  public static abstract class BaseUseTypeFix implements SyntheticIntentionAction {
+  public static abstract class BaseUseTypeFix implements LocalQuickFix {
     private SmartPsiElementPointer<CSharpReferenceExpressionEx> myPointer;
     private LocalizeValue myText;
 
@@ -51,17 +50,22 @@ public class CS1614 extends CompilerCheck<CSharpAttribute> {
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
       return myText;
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return myPointer.getElement() != null;
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public boolean startInWriteAction() {
+        return false;
+    }
+
+    @Override
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
       CSharpReferenceExpressionEx element = myPointer.getElement();
       if (element == null) {
         return;

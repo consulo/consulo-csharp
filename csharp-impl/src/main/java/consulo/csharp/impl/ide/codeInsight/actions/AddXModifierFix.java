@@ -17,25 +17,24 @@
 package consulo.csharp.impl.ide.codeInsight.actions;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.lang.psi.CSharpModifier;
 import consulo.dotnet.psi.DotNetModifierList;
 import consulo.dotnet.psi.DotNetModifierListOwner;
-import consulo.language.editor.intention.PsiElementBaseIntentionAction;
+import consulo.language.editor.intention.ElementIntentionTool;
+import consulo.language.editor.intention.IntentionContext;
 import consulo.language.psi.PsiElement;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
-import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
 import consulo.util.collection.ArrayUtil;
 import consulo.util.lang.StringUtil;
+import org.jspecify.annotations.Nullable;
 
 
 /**
  * @author VISTALL
  * @since 31.08.14
  */
-public abstract class AddXModifierFix extends PsiElementBaseIntentionAction {
+public abstract class AddXModifierFix extends ElementIntentionTool {
   private CSharpModifier[] myModifiers;
 
   public AddXModifierFix(CSharpModifier... modifiers) {
@@ -43,7 +42,11 @@ public abstract class AddXModifierFix extends PsiElementBaseIntentionAction {
   }
 
   @Override
-  public void invoke(Project project, Editor editor, PsiElement element) throws IncorrectOperationException {
+  protected void applyFix(IntentionContext context, PsiElement element) {
+    addModifiers(element);
+  }
+
+  public void addModifiers(PsiElement element) {
     DotNetModifierListOwner owner = CSharpIntentionUtil.findOwner(element);
     if (owner == null || !owner.isWritable()) {
       return;
@@ -71,9 +74,10 @@ public abstract class AddXModifierFix extends PsiElementBaseIntentionAction {
 
   @Override
   @RequiredUIAccess
-  public boolean isAvailable(Project project, Editor editor, PsiElement element) {
+  @RequiredReadAction
+  protected @Nullable LocalizeValue getFixName(IntentionContext context, PsiElement element) {
     DotNetModifierListOwner owner = CSharpIntentionUtil.findOwner(element);
-    return owner != null && !hasModifiers(owner) && isAllow(owner, myModifiers) && owner.isWritable();
+    return owner != null && !hasModifiers(owner) && isAllow(owner, myModifiers) && owner.isWritable() ? getName() : null;
   }
 
   @RequiredReadAction
@@ -87,7 +91,7 @@ public abstract class AddXModifierFix extends PsiElementBaseIntentionAction {
   }
 
   @Override
-  public LocalizeValue getText() {
+  public LocalizeValue getName() {
     return LocalizeValue.localizeTODO("Make " + StringUtil.join(myModifiers, modifier -> modifier.getPresentableText(), " "));
   }
 }

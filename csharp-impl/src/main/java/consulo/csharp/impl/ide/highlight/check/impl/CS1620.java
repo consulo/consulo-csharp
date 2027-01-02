@@ -17,7 +17,6 @@
 package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
@@ -35,10 +34,9 @@ import consulo.csharp.module.extension.CSharpLanguageVersion;
 import consulo.dotnet.psi.DotNetExpression;
 import consulo.dotnet.psi.DotNetParameter;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.*;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 
@@ -51,24 +49,31 @@ import java.util.List;
  * @since 01.07.14
  */
 public class CS1620 extends CompilerCheck<CSharpMethodCallExpressionImpl> {
-  public static class BaseUseTypeFix extends BaseIntentionAction implements SyntheticIntentionAction {
+  public static class BaseUseTypeFix implements LocalQuickFix {
+    private LocalizeValue myText = LocalizeValue.empty();
+
     private final CSharpRefTypeRef.Type myType;
     private final SmartPsiElementPointer<DotNetExpression> myPointer;
+
+    @Override
+    public LocalizeValue getName() {
+        return myText;
+    }
 
     public BaseUseTypeFix(DotNetExpression expression, CSharpRefTypeRef.Type type) {
       myType = type;
       myPointer = SmartPointerManager.getInstance(expression.getProject()).createSmartPsiElementPointer(expression);
 
-      setText(LocalizeValue.localizeTODO("Wrap with '" + myType + "'"));
+      myText = LocalizeValue.localizeTODO("Wrap with '" + myType + "'");
     }
 
     @Override
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       return myPointer.getElement() != null;
     }
 
     @Override
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
       DotNetExpression element = myPointer.getElement();
       if (element == null) {
         return;

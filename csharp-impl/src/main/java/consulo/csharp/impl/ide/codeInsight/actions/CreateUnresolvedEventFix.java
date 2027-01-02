@@ -41,7 +41,7 @@ public class CreateUnresolvedEventFix extends CreateUnresolvedFieldFix {
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
         return CSharpErrorLocalize.createEvent0Text(myReferenceName);
     }
 

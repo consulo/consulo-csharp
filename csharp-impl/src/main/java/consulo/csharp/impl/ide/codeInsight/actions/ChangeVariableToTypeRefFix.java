@@ -17,19 +17,17 @@
 package consulo.csharp.impl.ide.codeInsight.actions;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.localize.CSharpErrorLocalize;
 import consulo.csharp.lang.impl.psi.CSharpFileFactory;
 import consulo.csharp.lang.impl.psi.CSharpTypeRefPresentationUtil;
 import consulo.dotnet.psi.DotNetType;
 import consulo.dotnet.psi.DotNetVariable;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.psi.PsiDocumentManager;
-import consulo.language.psi.PsiFile;
 import consulo.language.psi.SmartPointerManager;
 import consulo.language.psi.SmartPsiElementPointer;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
@@ -38,7 +36,7 @@ import consulo.ui.annotation.RequiredUIAccess;
  * @author VISTALL
  * @since 30.12.14
  */
-public class ChangeVariableToTypeRefFix implements SyntheticIntentionAction {
+public class ChangeVariableToTypeRefFix implements LocalQuickFix {
   private final SmartPsiElementPointer<DotNetVariable> myVariablePointer;
   private final DotNetTypeRef myToTypeRef;
 
@@ -49,7 +47,7 @@ public class ChangeVariableToTypeRefFix implements SyntheticIntentionAction {
 
   @Override
   @RequiredReadAction
-  public LocalizeValue getText() {
+  public LocalizeValue getName() {
     DotNetVariable element = myVariablePointer.getElement();
     if (element == null) {
       return LocalizeValue.empty();
@@ -59,13 +57,18 @@ public class ChangeVariableToTypeRefFix implements SyntheticIntentionAction {
   }
 
   @Override
-  public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+  public boolean isAvailable(ProblemDescriptor descriptor) {
     return myVariablePointer.getElement() != null;
   }
 
   @Override
+  public boolean startInWriteAction() {
+    return false;
+  }
+
+  @Override
   @RequiredUIAccess
-  public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+  public void applyFix(Project project, ProblemDescriptor descriptor) {
     PsiDocumentManager.getInstance(project).commitAllDocuments();
 
     DotNetVariable element = myVariablePointer.getElement();

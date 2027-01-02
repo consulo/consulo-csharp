@@ -29,29 +29,27 @@ import consulo.csharp.lang.psi.*;
 import consulo.csharp.module.extension.CSharpLanguageVersion;
 import consulo.dataContext.DataManager;
 import consulo.dotnet.psi.*;
-import consulo.language.editor.intention.BaseIntentionAction;
-import consulo.language.editor.intention.SyntheticIntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
+import consulo.language.editor.inspection.ProblemDescriptor;
 import consulo.language.editor.refactoring.rename.RenameElementAction;
 import consulo.language.psi.*;
-import consulo.language.util.IncorrectOperationException;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
 import consulo.ui.annotation.RequiredUIAccess;
 import consulo.ui.ex.action.AnAction;
 import consulo.ui.ex.action.AnActionEvent;
 import consulo.util.collection.ContainerUtil;
-
 import org.jspecify.annotations.Nullable;
 
-import javax.swing.*;
 import java.util.Collection;
+import javax.swing.*;
 
 /**
  * @author VISTALL
  * @since 01-Nov-17
  */
 public class CS1612 extends CompilerCheck<CSharpAssignmentExpressionImpl> {
-  public static class IntroduceTempVariableFix extends BaseIntentionAction implements SyntheticIntentionAction {
+  public static class IntroduceTempVariableFix implements LocalQuickFix {
     private final SmartPsiElementPointer<DotNetExpression> myQualifierPointer;
     private final SmartPsiElementPointer<CSharpFieldDeclaration> myFieldPointer;
     private final SmartPsiElementPointer<DotNetExpression> myValueExpression;
@@ -70,13 +68,13 @@ public class CS1612 extends CompilerCheck<CSharpAssignmentExpressionImpl> {
     }
 
     @Override
-    public LocalizeValue getText() {
+    public LocalizeValue getName() {
       return LocalizeValue.localizeTODO("Introduce temp variable");
     }
 
     @Override
     @RequiredUIAccess
-    public boolean isAvailable(Project project, Editor editor, PsiFile file) {
+    public boolean isAvailable(ProblemDescriptor descriptor) {
       CSharpFieldDeclaration element = myFieldPointer.getElement();
 
       DotNetExpression value = myValueExpression.getElement();
@@ -119,7 +117,8 @@ public class CS1612 extends CompilerCheck<CSharpAssignmentExpressionImpl> {
 
     @Override
     @RequiredUIAccess
-    public void invoke(Project project, Editor editor, PsiFile file) throws IncorrectOperationException {
+    public void applyFix(Project project, ProblemDescriptor descriptor) {
+      Editor editor = descriptor.getEditor();
       CSharpFieldDeclaration element = myFieldPointer.getElement();
 
       DotNetExpression value = myValueExpression.getElement();

@@ -27,7 +27,7 @@ import consulo.csharp.module.extension.CSharpLanguageVersion;
 import consulo.document.util.TextRange;
 import consulo.dotnet.psi.*;
 import consulo.dotnet.psi.resolve.DotNetTypeRef;
-import consulo.language.editor.intention.IntentionAction;
+import consulo.language.editor.inspection.LocalQuickFix;
 import consulo.language.editor.rawHighlight.HighlightInfo;
 import consulo.language.editor.rawHighlight.HighlightInfoType;
 import consulo.language.psi.PsiElement;
@@ -53,7 +53,7 @@ public abstract class CompilerCheck<T extends PsiElement> {
         @Nullable
         public abstract HighlightInfo create(boolean insideDoc);
 
-        default List<IntentionAction> getQuickFixes() {
+        default List<LocalQuickFix> getQuickFixes() {
             return Collections.emptyList();
         }
     }
@@ -64,7 +64,7 @@ public abstract class CompilerCheck<T extends PsiElement> {
         private HighlightInfoType myHighlightInfoType;
         private TextAttributesKey myTextAttributesKey;
 
-        private List<IntentionAction> myQuickFixes = Collections.emptyList();
+        private List<LocalQuickFix> myQuickFixes = Collections.emptyList();
 
         public TextRange getTextRange() {
             return myTextRange;
@@ -102,7 +102,7 @@ public abstract class CompilerCheck<T extends PsiElement> {
             return this;
         }
 
-        public CompilerCheckBuilder withQuickFix(IntentionAction a) {
+        public CompilerCheckBuilder withQuickFix(LocalQuickFix a) {
             if (myQuickFixes.isEmpty()) {
                 myQuickFixes = new ArrayList<>(3);
             }
@@ -111,7 +111,7 @@ public abstract class CompilerCheck<T extends PsiElement> {
         }
 
         @Override
-        public List<IntentionAction> getQuickFixes() {
+        public List<LocalQuickFix> getQuickFixes() {
             return myQuickFixes;
         }
 

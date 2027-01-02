@@ -17,13 +17,12 @@
 package consulo.csharp.impl.ide.highlight.check.impl;
 
 import consulo.annotation.access.RequiredReadAction;
-import consulo.codeEditor.Editor;
 import consulo.csharp.impl.ide.highlight.CSharpHighlightContext;
 import consulo.csharp.impl.ide.highlight.check.CompilerCheck;
 import consulo.csharp.lang.impl.psi.source.CSharpForeachStatementImpl;
 import consulo.csharp.lang.psi.CSharpLocalVariable;
 import consulo.csharp.module.extension.CSharpLanguageVersion;
-import consulo.language.editor.inspection.LocalQuickFixAndIntentionActionOnPsiElement;
+import consulo.language.editor.inspection.LocalQuickFixOnPsiElement;
 import consulo.language.psi.PsiElement;
 import consulo.language.psi.PsiFile;
 import consulo.language.psi.search.ReferencesSearch;
@@ -36,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * @since 20.05.14
  */
 public class CS0168 extends CompilerCheck<CSharpLocalVariable> {
-    public static final class DeleteLocalVariable extends LocalQuickFixAndIntentionActionOnPsiElement {
+    public static final class DeleteLocalVariable extends LocalQuickFixOnPsiElement {
         public DeleteLocalVariable(PsiElement element) {
             super(element);
         }
@@ -49,7 +48,6 @@ public class CS0168 extends CompilerCheck<CSharpLocalVariable> {
         @Override
         public void invoke(Project project,
                            PsiFile psiFile,
-                           @Nullable Editor editor,
                            PsiElement psiElement,
                            PsiElement psiElement1) {
             psiElement.delete();
